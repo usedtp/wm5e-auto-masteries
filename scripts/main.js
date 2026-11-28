@@ -29,6 +29,8 @@ const PHB = Object.freeze({
   warhammer: "push", warpick: "sap", whip: "slow",
   blowgun: "vex", handcrossbow: "vex", heavycrossbow: "push", longbow: "slow", musket: "slow", pistol: "vex"
 });
+// Weapons that have no mastery in the 2024 PHB by design (the Net is Adventuring Gear there). No GM note for these.
+const NO_PHB_MASTERY = new Set(["net"]);
 const NAME_KEYS = Object.keys(PHB).sort((a, b) => b.length - a.length);
 const WEAPON_CATS = new Set(["simpleM", "simpleR", "martialM", "martialR"]);
 const BLOCK = /<section data-wm5e-mastery[^>]*>[\s\S]*?<\/section>/g;
@@ -146,6 +148,8 @@ function noteManual(src, p, actor) {
   if (!p.weapon) return;
   const data = { weapon: src?.name, mastery: p.mastery || null, actor: actor?.name ?? null, actorUuid: actor?.uuid ?? null, baseItem: p.base || null };
   if (!p.mastery) {
+    const key = String(p.base || src?.name || "").toLowerCase().replace(/\s*\+\d+$/, "").replace(/[^a-z]/g, "");
+    if (NO_PHB_MASTERY.has(key)) return;
     log().unclear(`no-mastery:${actor?.id ?? "world"}:${src?.name}`,
       `${src?.name} has no 2024 PHB mastery to apply (no matching base item or name). The GM sets Mastery on the item by hand.`, data);
   } else if (!p.base && actor?.type === "character") {

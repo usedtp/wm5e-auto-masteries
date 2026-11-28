@@ -84,6 +84,12 @@ call("preCreateItem", new Item(w("Psychic Blade", "simpleM"), pcParent), {}, {},
 const u1 = last("unclear", "no-mastery:");
 ok(u1 && u1[2].weapon === "Psychic Blade" && u1[2].mastery === null && u1[2].actor === "Test Fighter", "unclear: weapon with no PHB mastery");
 
+// No note for the Net: the 2024 PHB gives it no mastery (it is Adventuring Gear)
+const nn = calls.length;
+call("preCreateItem", new Item(w("Net +2", "martialR", "net"), pcParent), {}, {}, "gm");
+call("preCreateItem", new Item(w("Net", "martialR"), pcParent), {}, {}, "gm");
+ok(!calls.slice(nn).some(c => c[0] === "unclear" && String(c[1]).startsWith("no-mastery:")), "no unclear note for a Net");
+
 // Unclear: character's weapon has a mastery but no base item
 call("preCreateItem", new Item(w("Odd Blade", "martialM", "", "vex"), pcParent), {}, {}, "gm");
 const u2 = last("unclear", "no-base:");

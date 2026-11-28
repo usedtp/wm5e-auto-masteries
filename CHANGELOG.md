@@ -3,6 +3,10 @@
 All notable changes to WM5E Auto Masteries. Versions follow [Semantic Versioning](https://semver.org):
 MAJOR for breaking changes, MINOR for new features, PATCH for fixes.
 
+## [2.9.2] - 2026-11-28
+### Fixed
+- No more "has no 2024 PHB mastery, the GM sets Mastery by hand" log entries for Nets. The 2024 PHB gives the Net no mastery (it is Adventuring Gear). Seen in the logs for Net, Net +1, Net +2, Net +3.
+
 ## [2.9.1] - 2026-11-28
 ### Changed
 - Description and README: the module runs weapon masteries on its own. Automated Masteries 5e must be off; Automated Conditions 5e is not needed.
