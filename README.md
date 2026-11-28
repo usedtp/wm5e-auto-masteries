@@ -1,11 +1,12 @@
 # WM5E Auto Masteries
 
-Helper for [Automated Masteries 5e](https://foundryvtt.com/packages/wm5e) on Foundry VTT v14 with dnd5e 6.0.x.
+2024 PHB weapon masteries for Foundry VTT v14 with dnd5e 6.0.x. Works on its own: it does not need Automated Masteries 5e or Automated Conditions 5e.
 
+- Applies all 8 weapon masteries on attack cards, with GM Approve and Reject.
 - Sets each weapon's 2024 PHB mastery and base item as it is created.
 - Links the mastery's rule page at the end of each weapon description.
 - Enforces 2024 PHB mastery limits: warns the GM when a character knows too many, and repairs it on request.
-- Lets the GM turn Automated Masteries 5e auto-triggering on or off for every user.
+- If a world still runs Automated Masteries 5e, the GM can set its auto-trigger for every user. This module's own automation stays idle while that module is on.
 
 It never grants masteries. Players choose them at level-up or in Configure Weapons.
 
@@ -13,7 +14,7 @@ It never grants masteries. Players choose them at level-up or in Configure Weapo
 - Foundry VTT 14.367 or later
 - dnd5e 6.0.x
 - [usedtp Logger](https://github.com/usedtp/usedtp-logger) 1.0.0 or later (Foundry offers to install it with this module). Errors and "unclear" cases show under GM Settings, usedtp Logger, Open logs.
-- Automated Masteries 5e and Automated Conditions 5e (recommended; this module prepares data, they apply the effects)
+- Automated Masteries 5e must be off. Automated Conditions 5e is not needed.
 
 ## Install
 In Foundry: Add-on Modules, Install Module, paste this Manifest URL, Install:

@@ -3,6 +3,11 @@
 All notable changes to WM5E Auto Masteries. Versions follow [Semantic Versioning](https://semver.org):
 MAJOR for breaking changes, MINOR for new features, PATCH for fixes.
 
+## [2.9.1] - 2026-11-28
+### Changed
+- Description and README: the module runs weapon masteries on its own. Automated Masteries 5e must be off; Automated Conditions 5e is not needed.
+- Removed the "recommends Automated Masteries 5e" entry from module.json.
+
 ## [2.9.0] - 2026-11-06
 ### Added
 - Cleave: on a melee hit, a second attack against a creature (allies included) within 5 ft of the first target and within your reach. One such creature: it attacks at once. Several: the attacking player picks. The extra attack gets its own use card; its damage drops a positive ability modifier. Once per turn. Reject deletes the extra cards.

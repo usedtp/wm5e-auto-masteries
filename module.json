@@ -1,8 +1,8 @@
 {
   "id": "wm5e-auto-masteries",
   "title": "WM5E Auto Masteries",
-  "description": "Helper for Automated Masteries 5e. Sets each weapon's 2024 PHB mastery and base item, links the mastery rule in the weapon description, warns the GM when a character knows more masteries than the PHB allows, and repairs over-limit characters. Lets the GM control auto-triggering for every user.",
-  "version": "2.9.0",
+  "description": "2024 PHB weapon masteries for dnd5e. Applies all 8 masteries on attack cards with GM Approve and Reject, sets each weapon's mastery and base item, links the mastery rule, and enforces PHB mastery limits. Does not need Automated Masteries 5e.",
+  "version": "2.9.1",
   "authors": [
     {
       "name": "Mick Kitor"
@@ -28,13 +28,6 @@
           "minimum": "6.0.0",
           "verified": "6.0.6"
         }
-      }
-    ],
-    "recommends": [
-      {
-        "id": "wm5e",
-        "type": "module",
-        "reason": "Automates the mastery effects this module sets up."
       }
     ],
     "requires": [
