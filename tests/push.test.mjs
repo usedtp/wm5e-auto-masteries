@@ -1,6 +1,6 @@
 // Push planning (2024 PHB): straight line from attacker center through target center, 5 ft squares, stop when blocked.
 import assert from "node:assert/strict";
-import { direction, rotate, planPath, choosePath, distances, PUSHABLE, COMPASS } from "../scripts/engine/push.mjs";
+import { direction, rotate, planPath, choosePath, distances, PUSHABLE, COMPASS, savedPosition, centerOf } from "../scripts/engine/push.mjs";
 
 let pass = 0;
 const ok = (c, m) => { assert.ok(c, m); console.log("ok  ", m); pass++; };
@@ -53,5 +53,15 @@ ok(c.slid === 0 && c.path.length === 2, "house rule: straight wins when open");
 // Size and compass
 ok(PUSHABLE.has("lg") && !PUSHABLE.has("huge") && !PUSHABLE.has("grg"), "Large or smaller only");
 ok(Object.keys(COMPASS).length === 8, "8 compass directions");
+
+// Foundry v14: a moving token's x and y follow the animation; _source is where it ends up
+const moving = { x: 130, y: 0, width: 1, height: 1, _source: { x: 200, y: 0, width: 1, height: 1 } };
+ok(savedPosition(moving).x === 200, "saved position: reads _source, not the animated x");
+const mc = centerOf(moving, GS);
+ok(mc.x === 250 && mc.y === 50, "center: from the saved position of a moving token");
+ok(centerOf({ x: 0, y: 0, width: 2, height: 2 }, GS).x === 100, "center: plain object without _source, Large token");
+const attacker = { x: 60, y: 0, width: 1, height: 1, _source: { x: 100, y: 0, width: 1, height: 1 } };
+const dm = direction(centerOf(attacker, GS), centerOf(moving, GS));
+ok(near(dm.x, 1) && near(dm.y, 0), "direction: from saved positions while both tokens still slide");
 
 console.log(`push tests: ${pass} passed`);
