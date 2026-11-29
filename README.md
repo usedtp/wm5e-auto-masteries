@@ -51,7 +51,7 @@ All 8 masteries are built: Cleave, Graze, Nick, Push, Sap, Slow, Topple, Vex.
 - **Nick:** press Light attack (Nick) on the attack card during your turn. It rolls your other equipped Light weapon as part of the Attack action.
 - **Push:** the attacking player picks 5 or 10 ft when both fit. Walls, tokens and the scene edge stop it. The GM must be viewing the scene (Foundry needs the canvas to check walls).
 
-Live self-test: with usedtp Logger 1.1.2 or later, the GM's browser plays a short hidden test combat once after each update of this module and reports the result (see usedtp Logger's README).
+Live self-test: with usedtp Logger 1.1.2 or later, the GM's browser plays a short hidden test combat once after each update of this module and reports the result (see usedtp Logger's README). It checks the 2024 PHB rules: house rules are switched off in the GM's browser for the length of the test, without changing any setting.
 
 ## House rules and Table Rules
 "Allow house rules (homebrew)" and the four house rules are GM world settings, off by default. With the optional [Table Rules](https://github.com/usedtp/table-rules) module on, they are edited in its window and leave this module's settings page. With it off, they show here. Values are stored by this module either way.

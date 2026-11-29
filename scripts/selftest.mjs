@@ -1,4 +1,4 @@
-import { rejectLine, runLineAction, nickAvailable, nickAttack, conditionsModuleActive } from "./engine/engine.mjs";
+import { rejectLine, runLineAction, nickAvailable, nickAttack, conditionsModuleActive, forcePhbRules } from "./engine/engine.mjs";
 import { reportContext } from "./report.mjs";
 
 /*
@@ -18,7 +18,16 @@ export async function masterySuite(t) {
   if (game.modules.get("wm5e")?.active) return t.skip("Automated Masteries 5e is active, so the PHB engine is idle");
   // It sets Advantage and Disadvantage itself (both at once in the sandbox), so Sap and Vex results cannot be checked.
   if (conditionsModuleActive()) return t.skip("Automated Conditions 5e is active and overrides Advantage and Disadvantage; turn it off to test");
+  // The suite checks the 2024 PHB rules. House rules on in the world (Push direction, full 10 ft) would change them.
+  forcePhbRules(true);
+  try {
+    await phbSuite(t);
+  } finally {
+    forcePhbRules(false);
+  }
+}
 
+async function phbSuite(t) {
   await t.scene();
   const fighter = await t.actor({
     name: "Test Fighter", type: "character",
@@ -62,6 +71,13 @@ export async function masterySuite(t) {
   }
 
   const line = (card, mastery) => card.flags?.[MOD]?.lines?.find(l => l.mastery === mastery);
+
+  /** Put the goblin back on its starting square, so a failed step cannot move it for the next one. */
+  const HOME = { x: 300, y: 200 };
+  async function goblinHome() {
+    if (goblinTok.x !== HOME.x || goblinTok.y !== HOME.y) await goblinTok.update(HOME, { animate: false });
+    await t.waitFor(() => goblinTok.x === HOME.x && goblinTok.y === HOME.y, { message: "goblin on its starting square" });
+  }
 
   let sapCard;
   await t.step("Sap: a hit puts Sap on the target and a line on the card", async () => {
@@ -142,17 +158,21 @@ export async function masterySuite(t) {
   await t.step("Graze: a miss posts a damage card equal to the Str modifier; Reject deletes it", async () => {
     // dnd5e 6 recalculates NPC AC from the whole object; a flat-only update is ignored.
     await goblin.update({ "system.attributes.ac": { calc: "flat", flat: 30 } });
-    await t.waitFor(() => goblin.system.attributes.ac.value === 30, { message: "goblin AC 30" });
-    const card = await attack(fighter, "Greatsword", goblinTok);
-    const l = await t.waitFor(() => line(card, "graze"), { message: "Graze line" });
-    const graze = await t.waitFor(() => game.messages.contents.find(m => m.flags?.[MOD]?.extra === "graze" && m.flags[MOD].attackId === card.id), { message: "Graze damage card" });
-    t.equal(graze.rolls[0].total, fighter.system.abilities.str.mod, "Graze damage");
-    await press(card, "wm5eam-reject", () => rejectLine(card, l.id));
-    await t.waitFor(() => !game.messages.get(graze.id), { message: "Graze card deleted" });
-    await goblin.update({ "system.attributes.ac": { calc: "flat", flat: 5 } });
+    try {
+      await t.waitFor(() => goblin.system.attributes.ac.value === 30, { message: "goblin AC 30" });
+      const card = await attack(fighter, "Greatsword", goblinTok);
+      const l = await t.waitFor(() => line(card, "graze"), { message: "Graze line" });
+      const graze = await t.waitFor(() => game.messages.contents.find(m => m.flags?.[MOD]?.extra === "graze" && m.flags[MOD].attackId === card.id), { message: "Graze damage card" });
+      t.equal(graze.rolls[0].total, fighter.system.abilities.str.mod, "Graze damage");
+      await press(card, "wm5eam-reject", () => rejectLine(card, l.id));
+      await t.waitFor(() => !game.messages.get(graze.id), { message: "Graze card deleted" });
+    } finally {
+      await goblin.update({ "system.attributes.ac": { calc: "flat", flat: 5 } });
+    }
   });
 
   await t.step("Push: 10 ft straight away when the attacker picks 10 ft; Reject puts it back", async () => {
+    await goblinHome();
     const gs = canvas.grid.size;
     const start = { x: goblinTok.x, y: goblinTok.y };
     const card = await attack(fighter, "Warhammer", goblinTok);
@@ -166,31 +186,37 @@ export async function masterySuite(t) {
   });
 
   await t.step("Push: a wall after 5 ft stops it at 5 ft, no prompt", async () => {
+    await goblinHome();
     const gs = canvas.grid.size;
     const start = { x: goblinTok.x, y: goblinTok.y };
     const wallX = start.x + 2 * gs;
     const [wall] = await canvas.scene.createEmbeddedDocuments("Wall", [{ c: [wallX, start.y - gs, wallX, start.y + 2 * gs] }]);
-    await t.waitFor(() => canvas.walls.placeables.some(w => w.document.id === wall.id), { message: "wall drawn" });
-    const card = await attack(fighter, "Warhammer", goblinTok);
-    await t.waitFor(() => goblinTok.x === start.x + gs, { message: "goblin 5 ft east" });
-    const l = await t.waitFor(() => line(card, "push"), { message: "Push line" });
-    t.ok(/5 ft/.test(l.text), "line says 5 ft");
-    await press(card, "wm5eam-reject", () => rejectLine(card, l.id));
-    await t.waitFor(() => goblinTok.x === start.x, { message: "goblin back" });
-    await wall.delete();
+    try {
+      await t.waitFor(() => canvas.walls.placeables.some(w => w.document.id === wall.id), { message: "wall drawn" });
+      const card = await attack(fighter, "Warhammer", goblinTok);
+      await t.waitFor(() => goblinTok.x === start.x + gs, { message: "goblin 5 ft east" });
+      const l = await t.waitFor(() => line(card, "push"), { message: "Push line" });
+      t.ok(/5 ft/.test(l.text), "line says 5 ft");
+      await press(card, "wm5eam-reject", () => rejectLine(card, l.id));
+      await t.waitFor(() => goblinTok.x === start.x, { message: "goblin back" });
+    } finally {
+      await wall.delete();
+    }
   });
 
   await t.step("Push: a Huge target is not pushed", async () => {
+    await goblinHome();
     const start = { x: goblinTok.x, y: goblinTok.y };
     await goblin.update({ "system.traits.size": "huge" });
     const card = await attack(fighter, "Warhammer", goblinTok);
     const l = await t.waitFor(() => line(card, "push"), { message: "Push line" });
     t.ok(/too large/.test(l.text), "line says too large");
     t.equal(goblinTok.x, start.x, "goblin did not move");
-    await goblin.update({ "system.traits.size": "med" });
   });
+  await goblin.update({ "system.traits.size": "med" });
 
   await t.step("Cleave: a hit attacks the only creature next to the target; damage drops the Str modifier; once per turn", async () => {
+    await goblinHome();
     const gs = canvas.grid.size;
     const second = await t.actor({ name: "Test Goblin B", type: "npc", prototypeToken: { actorLink: true }, system: { attributes: { ac: { calc: "flat", flat: 5 }, hp: { value: 50, max: 50 } } } });
     const secondTok = await t.token(second, { x: goblinTok.x, y: goblinTok.y + gs });

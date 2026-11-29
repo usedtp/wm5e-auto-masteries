@@ -3,6 +3,11 @@
 All notable changes to WM5E Auto Masteries. Versions follow [Semantic Versioning](https://semver.org):
 MAJOR for breaking changes, MINOR for new features, PATCH for fixes.
 
+## [2.10.1] - 2026-11-29
+### Fixed
+- Live self-test: two Push steps (and sometimes Cleave) failed when house rules were on in the world. Cause: the suite used the world's house rules. With "Push, the attacker picks the direction" on, a direction prompt opened instead of the 5 or 10 ft prompt. With "Push always the full 10 ft" on, no prompt opened and the goblin was left 10 ft away, so Cleave found no second target. The suite now turns every house rule off in the GM's browser while it runs. No world setting is written, and play is unchanged.
+- Live self-test: a failed step no longer breaks later ones. Push and Cleave steps start with the goblin on its own square; the Graze AC and the Push wall are reset even when their step fails.
+
 ## [2.10.0] - 2026-11-29
 ### Added
 - Works with Table Rules (optional). While it is on, "Allow house rules" and the four house rules are edited in its window instead of on this module's settings page. With it off or removed, they show here as before. Values do not change, and no rule behaves differently.
