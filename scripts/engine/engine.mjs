@@ -12,6 +12,7 @@ import { PUSHABLE, COMPASS, direction, planPath, choosePath, distances } from ".
 
 const MOD = "wm5e-auto-masteries";
 const WM5E = "wm5e";
+const AC5E = "automated-conditions-5e";
 export const QUERY = `${MOD}.run`;
 export const QUERY_EXTRA = `${MOD}.extraAttack`;
 const NAME = { sap: "Sap (weapon mastery)", vex: "Vex (weapon mastery)", slow: "Slow (weapon mastery)" };
@@ -35,6 +36,11 @@ export async function claim(doc, key) {
 
 const setting = (key, fallback) => { try { return game.settings.get(MOD, key); } catch (err) { return fallback; } };
 export const engineActive = () => !game.modules?.get(WM5E)?.active;
+/**
+ * Automated Conditions 5e sets Advantage and Disadvantage on attack rolls itself, before this module's hook runs.
+ * When it sets both (for example, attacker and target cannot see each other), Sap and Vex cannot change the roll.
+ */
+export const conditionsModuleActive = () => !!game.modules?.get(AC5E)?.active;
 const flag = (doc, key) => doc?.flags?.[MOD]?.[key];
 /** A house rule applies only when "Allow house rules" is on. */
 const house = key => !!setting("homebrew", false) && !!setting(key, false);
@@ -781,12 +787,20 @@ export function renderMasteryUI(message, html) {
 /* ---------- Switch-over ---------- */
 
 let warned = false;
-/** GM notice while Automated Masteries 5e is active. */
+let warnedConditions = false;
+/** GM notice while Automated Masteries 5e or Automated Conditions 5e is active. */
 export function warnIfOtherEngine() {
-  if (warned || !game.user?.isGM || engineActive()) return;
-  warned = true;
-  ui.notifications?.warn(game.i18n?.localize("WM5EAM.engine.otherActive") ?? "WM5EAM.engine.otherActive", { permanent: true });
-  log().info("mastery engine idle: Automated Masteries 5e is active");
+  if (!game.user?.isGM) return;
+  if (!warned && !engineActive()) {
+    warned = true;
+    ui.notifications?.warn(game.i18n?.localize("WM5EAM.engine.otherActive") ?? "WM5EAM.engine.otherActive", { permanent: true });
+    log().info("mastery engine idle: Automated Masteries 5e is active");
+  }
+  if (!warnedConditions && engineActive() && conditionsModuleActive()) {
+    warnedConditions = true;
+    ui.notifications?.warn(game.i18n?.localize("WM5EAM.engine.conditionsActive") ?? "WM5EAM.engine.conditionsActive", { permanent: true });
+    log().warn("Automated Conditions 5e is active: it sets Advantage and Disadvantage on attacks and can cancel Sap and Vex", { version: game.modules.get(AC5E)?.version ?? null });
+  }
 }
 
 export const _test = { esc };

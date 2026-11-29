@@ -1,4 +1,4 @@
-import { rejectLine, runLineAction, nickAvailable, nickAttack } from "./engine/engine.mjs";
+import { rejectLine, runLineAction, nickAvailable, nickAttack, conditionsModuleActive } from "./engine/engine.mjs";
 import { reportContext } from "./report.mjs";
 
 /*
@@ -16,6 +16,8 @@ const latest = (type, item) => game.messages.contents.findLast(m => m.type === t
 
 export async function masterySuite(t) {
   if (game.modules.get("wm5e")?.active) return t.skip("Automated Masteries 5e is active, so the PHB engine is idle");
+  // It sets Advantage and Disadvantage itself (both at once in the sandbox), so Sap and Vex results cannot be checked.
+  if (conditionsModuleActive()) return t.skip("Automated Conditions 5e is active and overrides Advantage and Disadvantage; turn it off to test");
 
   await t.scene();
   const fighter = await t.actor({

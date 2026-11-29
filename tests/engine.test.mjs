@@ -48,12 +48,13 @@ const combat = {
 };
 const messages = [];
 let wm5eActive = false;
+let ac5eActive = false;
 const settings = { homebrew: false, npcMasteries: "off" };
 
 globalThis.game = {
   user: { id: "gm", isGM: true, isActiveGM: true, targets: new Set() },
   users: { activeGM: { id: "gm" } },
-  modules: { get: id => id === "wm5e" ? { active: wm5eActive } : id === "usedtp-logger" ? { api: { register: () => logger } } : null },
+  modules: { get: id => id === "wm5e" ? { active: wm5eActive } : id === "automated-conditions-5e" ? { active: ac5eActive, version: "14.611.2.3" } : id === "usedtp-logger" ? { api: { register: () => logger } } : null },
   settings: { get: (m, k) => settings[k], register() {} },
   combats: { contents: [combat] },
   messages: { get: id => messages.find(m => m.id === id), contents: messages },
@@ -285,5 +286,19 @@ game.user.isActiveGM = false; const gm = game.users.activeGM; game.users.activeG
 await E.runOnGM({ kind: "damage", messageId: "x" });
 ok(logs.some(l => l[0] === "warn" && /no GM online/.test(l[1])), "No GM online: logged to usedtp Logger");
 game.user.isActiveGM = true; game.users.activeGM = gm;
+
+// Automated Conditions 5e active: detected, GM warned once, logged to usedtp Logger
+ok(!E.conditionsModuleActive(), "Automated Conditions 5e off: not reported");
+ac5eActive = true;
+const notes = [];
+const oldWarn = ui.notifications.warn;
+ui.notifications.warn = m => notes.push(m);
+ok(E.conditionsModuleActive(), "Automated Conditions 5e on: detected");
+E.warnIfOtherEngine();
+E.warnIfOtherEngine();
+ok(notes.length === 1, "Automated Conditions 5e on: GM warned once");
+ok(logs.some(l => l[0] === "warn" && /Automated Conditions 5e/.test(l[1])), "Automated Conditions 5e on: logged to usedtp Logger");
+ui.notifications.warn = oldWarn;
+ac5eActive = false;
 
 console.log(`engine tests: ${pass} passed`);

@@ -14,7 +14,8 @@ It never grants masteries. Players choose them at level-up or in Configure Weapo
 - Foundry VTT 14.367 or later
 - dnd5e 6.0.x
 - [usedtp Logger](https://github.com/usedtp/usedtp-logger) 1.0.0 or later (Foundry offers to install it with this module). Errors and "unclear" cases show under GM Settings, usedtp Logger, Open logs.
-- Automated Masteries 5e must be off. Automated Conditions 5e is not needed.
+- Automated Masteries 5e must be off.
+- Automated Conditions 5e must be off. It sets Advantage and Disadvantage on attack rolls itself and can cancel Sap and Vex. The GM gets a warning while it is on, and the live self-test skips itself until it is off.
 
 ## Install
 In Foundry: Add-on Modules, Install Module, paste this Manifest URL, Install:
