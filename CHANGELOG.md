@@ -3,6 +3,10 @@
 All notable changes to WM5E Auto Masteries. Versions follow [Semantic Versioning](https://semver.org):
 MAJOR for breaking changes, MINOR for new features, PATCH for fixes.
 
+## [2.9.4] - 2026-11-29
+### Changed
+- Verified versions: Foundry VTT 14.371 and dnd5e 6.1.2 (the 2.9.3 live self-test passed 15 of 15 on these).
+
 ## [2.9.3] - 2026-11-29
 ### Fixed
 - Sap and Vex self-test failures on dnd5e 6.1.2. Cause: Automated Conditions 5e was active. It sets Advantage and Disadvantage on every attack roll before this module's hook runs; in the self-test sandbox it set both, so the Disadvantage from Sap and the Advantage from Vex had no effect.
