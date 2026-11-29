@@ -6,6 +6,7 @@
 // 2.7.0: Topple (GM Roll save) and Graze (damage card on a miss).
 // 2.8.0: Push (straight line, 5 or 10 ft, walls and tokens block) and its house rules.
 // 2.9.0: Cleave (second attack, own card, no positive modifier) and Nick (Light attack button).
+// 2.10.0: house rules are listed in Table Rules when that module is on.
 // Design for low load: no compendium document loads, light chat and combat hooks,
 // changes applied in preCreate hooks (no second write), writes only on real diffs.
 
@@ -356,6 +357,9 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
   try { engine.renderMasteryUI(message, html); } catch (err) { log().error("mastery lines failed", err, { messageId: message?.id }); }
   try { onRenderChatMessage(message, html); } catch (err) { log().error("report buttons failed", err, { messageId: message?.id }); }
 });
+
+// Table Rules sets its api at "init", so house rules are registered at "setup".
+Hooks.once("setup", () => log().guard("table rules register", () => engine.registerWithHub()));
 
 // Mastery engine (2024 PHB). Idle while Automated Masteries 5e is active. See SPEC-masteries.md.
 Hooks.once("init", () => {

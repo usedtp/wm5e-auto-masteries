@@ -53,6 +53,9 @@ All 8 masteries are built: Cleave, Graze, Nick, Push, Sap, Slow, Topple, Vex.
 
 Live self-test: with usedtp Logger 1.1.2 or later, the GM's browser plays a short hidden test combat once after each update of this module and reports the result (see usedtp Logger's README).
 
+## House rules and Table Rules
+"Allow house rules (homebrew)" and the four house rules are GM world settings, off by default. With the optional [Table Rules](https://github.com/usedtp/table-rules) module on, they are edited in its window and leave this module's settings page. With it off, they show here. Values are stored by this module either way.
+
 ## Reporting a mastery problem
 Every weapon attack and damage card ends with "Mastery wrong or unclear?" and two buttons, the same as Roll Lessons:
 - **Error**: a mastery didn't happen, the wrong one was used, or its effect was wrong.

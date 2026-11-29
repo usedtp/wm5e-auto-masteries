@@ -3,6 +3,10 @@
 All notable changes to WM5E Auto Masteries. Versions follow [Semantic Versioning](https://semver.org):
 MAJOR for breaking changes, MINOR for new features, PATCH for fixes.
 
+## [2.10.0] - 2026-11-29
+### Added
+- Works with Table Rules (optional). While it is on, "Allow house rules" and the four house rules are edited in its window instead of on this module's settings page. With it off or removed, they show here as before. Values do not change, and no rule behaves differently.
+
 ## [2.9.4] - 2026-11-29
 ### Changed
 - Verified versions: Foundry VTT 14.371 and dnd5e 6.1.2 (the 2.9.3 live self-test passed 15 of 15 on these).
