@@ -3,6 +3,10 @@
 All notable changes to WM5E Auto Masteries. Versions follow [Semantic Versioning](https://semver.org):
 MAJOR for breaking changes, MINOR for new features, PATCH for fixes.
 
+## [2.10.2] - 2026-11-29
+### Fixed
+- Push and Cleave read where tokens end up, not where they are drawn. On Foundry v14 a token's position follows its move animation for a moment. An attack made right after moving could push in the wrong direction, start the push partway along the path, test the wrong squares for other tokens, or miss a Cleave target. Reject now puts the target back on its saved square.
+
 ## [2.10.1] - 2026-11-29
 ### Fixed
 - Live self-test: two Push steps (and sometimes Cleave) failed when house rules were on in the world. Cause: the suite used the world's house rules. With "Push, the attacker picks the direction" on, a direction prompt opened instead of the 5 or 10 ft prompt. With "Push always the full 10 ft" on, no prompt opened and the goblin was left 10 ft away, so Cleave found no second target. The suite now turns every house rule off in the GM's browser while it runs. No world setting is written, and play is unchanged.

@@ -6,6 +6,18 @@
 export const PUSHABLE = new Set(["tiny", "sm", "med", "lg"]);
 export const STEPS = 2; // 10 ft in 5 ft squares
 
+/**
+ * Where a token ends up. On Foundry v14 a token document's x, y and elevation follow the move animation for a few
+ * hundred ms, while _source holds the saved position. Reading x and y mid-move gives a point partway along the path.
+ */
+export const savedPosition = doc => doc?._source ?? doc;
+
+/** Token center in pixels at its saved position (width and height in grid squares). */
+export function centerOf(doc, gridSize) {
+  const p = savedPosition(doc);
+  return { x: p.x + ((p.width ?? 1) * gridSize) / 2, y: p.y + ((p.height ?? 1) * gridSize) / 2 };
+}
+
 /** Unit vector from a to b, or null when they share a center. */
 export function direction(a, b) {
   const dx = b.x - a.x, dy = b.y - a.y;

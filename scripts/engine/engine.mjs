@@ -1,6 +1,6 @@
 import { log } from "../diag.mjs";
 import { TIMING, BUILT, attackOutcome, eligibleMastery, sourceExpires, lineText, toppleDC, grazeDamage, turnKey } from "./rules.mjs";
-import { PUSHABLE, COMPASS, direction, planPath, choosePath, distances } from "./push.mjs";
+import { PUSHABLE, COMPASS, direction, planPath, choosePath, distances, savedPosition, centerOf } from "./push.mjs";
 
 /*
  * Mastery engine: applies weapon masteries per the 2024 PHB (see SPEC-masteries.md).
@@ -392,8 +392,6 @@ async function ask(user, { title, content, buttons }) {
   }
 }
 
-const centerOf = (tok, gs) => ({ x: tok.x + (tok.width * gs) / 2, y: tok.y + (tok.height * gs) / 2 });
-
 /** Center of the token position nearest a point (square grids snap; gridless keeps the point). */
 function snapCenterFor(tok, point) {
   const gs = canvas.grid.size;
@@ -414,7 +412,8 @@ function openFor(tok) {
     if (CONFIG.Canvas.polygonBackends.move.testCollision(from, to, { type: "move", mode: "any" })) return false;
     for (const other of canvas.scene.tokens) {
       if (other.id === tok.id) continue;
-      const ox = other.x, oy = other.y, ow = other.width * gs, oh = other.height * gs;
+      const o = savedPosition(other);
+      const ox = o.x, oy = o.y, ow = o.width * gs, oh = o.height * gs;
       if (x < ox + ow - 1 && x + w > ox + 1 && y < oy + oh - 1 && y + h > oy + 1) return false;
     }
     return true;
@@ -467,7 +466,8 @@ async function applyPush({ id, attackMessage, attacker, target, targetActor, sta
   if (!pick) return line({ notUsed: true, status: "approved" });
 
   const dest = path[feet.indexOf(pick)];
-  const before = { x: targetTok.x, y: targetTok.y };
+  const saved = savedPosition(targetTok);
+  const before = { x: saved.x, y: saved.y };
   await targetTok.update({ x: dest.x - (targetTok.width * gs) / 2, y: dest.y - (targetTok.height * gs) / 2 }, { animate: true });
   await line({ feet: pick, how, undo: { type: "move", tokenUuid: targetTok.uuid, x: before.x, y: before.y } });
   log().info("push applied", { messageId: attackMessage.id, feet: pick, slid });
@@ -506,7 +506,8 @@ async function extraAttackAs(user, data) {
 /** Grid distance in feet between two tokens, nearest squares (works for Large and bigger). */
 function tokenDistance(scene, a, b) {
   const grid = scene.grid;
-  const cells = t => (t.getOccupiedGridSpaceOffsets?.() ?? [grid.getOffset({ x: t.x, y: t.y })]).map(o => grid.getCenterPoint(o));
+  // Saved positions: a token that just moved is still drawn partway along its path.
+  const cells = t => (t.getOccupiedGridSpaceOffsets?.(savedPosition(t)) ?? [grid.getOffset(savedPosition(t))]).map(o => grid.getCenterPoint(o));
   let best = Infinity;
   for (const pa of cells(a)) for (const pb of cells(b)) best = Math.min(best, grid.measurePath([pa, pb]).distance);
   return best;
