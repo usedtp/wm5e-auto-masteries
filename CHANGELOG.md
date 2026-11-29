@@ -3,6 +3,13 @@
 All notable changes to WM5E Auto Masteries. Versions follow [Semantic Versioning](https://semver.org):
 MAJOR for breaking changes, MINOR for new features, PATCH for fixes.
 
+## [2.9.3] - 2026-11-29
+### Fixed
+- Sap and Vex self-test failures on dnd5e 6.1.2. Cause: Automated Conditions 5e was active. It sets Advantage and Disadvantage on every attack roll before this module's hook runs; in the self-test sandbox it set both, so the Disadvantage from Sap and the Advantage from Vex had no effect.
+### Added
+- When the world loads, the GM gets a lasting warning to disable Automated Conditions 5e if it is active, with the steps to do it. A usedtp Logger entry records it.
+- The live self-test skips itself while Automated Conditions 5e is active, and runs again on the next load.
+
 ## [2.9.2] - 2026-11-28
 ### Fixed
 - No more "has no 2024 PHB mastery, the GM sets Mastery by hand" log entries for Nets. The 2024 PHB gives the Net no mastery (it is Adventuring Gear). Seen in the logs for Net, Net +1, Net +2, Net +3.
