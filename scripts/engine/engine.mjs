@@ -43,8 +43,15 @@ export const engineActive = () => !game.modules?.get(WM5E)?.active;
  */
 export const conditionsModuleActive = () => !!game.modules?.get(AC5E)?.active;
 const flag = (doc, key) => doc?.flags?.[MOD]?.[key];
+/*
+ * The live self-test checks the 2024 PHB rules, so it turns every house rule off in this browser while it runs.
+ * Held in memory only: no world setting is written, and a reload always clears it.
+ */
+let phbOnly = false;
+export function forcePhbRules(on) { phbOnly = !!on; }
+const homebrewOn = () => !phbOnly && !!setting("homebrew", false);
 /** A house rule applies only when "Allow house rules" is on. */
-const house = key => !!setting("homebrew", false) && !!setting(key, false);
+const house = key => homebrewOn() && !!setting(key, false);
 
 /* ---------- Settings ---------- */
 
@@ -112,7 +119,7 @@ export function masteryFor(message) {
     actorType: actor.type,
     messageMastery: message.system?.mastery,
     itemMastery: item.system?.mastery,
-    homebrew: !!setting("homebrew", false),
+    homebrew: homebrewOn(),
     npcMode: setting("npcMasteries", "off"),
     npcHasFeature: npcHasFeature(actor)
   });

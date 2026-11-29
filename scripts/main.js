@@ -7,6 +7,7 @@
 // 2.8.0: Push (straight line, 5 or 10 ft, walls and tokens block) and its house rules.
 // 2.9.0: Cleave (second attack, own card, no positive modifier) and Nick (Light attack button).
 // 2.10.0: house rules are listed in Table Rules when that module is on.
+// 2.10.1: live self-test runs with house rules off (in memory), so it checks the PHB rules.
 // Design for low load: no compendium document loads, light chat and combat hooks,
 // changes applied in preCreate hooks (no second write), writes only on real diffs.
 

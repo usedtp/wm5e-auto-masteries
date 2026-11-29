@@ -301,4 +301,18 @@ ok(logs.some(l => l[0] === "warn" && /Automated Conditions 5e/.test(l[1])), "Aut
 ui.notifications.warn = oldWarn;
 ac5eActive = false;
 
+/* ---------- Self-test: house rules off in memory for the run ---------- */
+{
+  const club = { type: "weapon", name: "Club", parent: goblin, system: { mastery: "slow" } };
+  const npcAttack = { type: "attack", system: {}, getAssociatedItem: () => club, getAssociatedActor: () => goblin };
+  Object.assign(settings, { homebrew: true, npcMasteries: "all" });
+  ok(E.masteryFor(npcAttack) === "slow", "house rules on: NPC uses its weapon mastery");
+  E.forcePhbRules(true);
+  ok(E.masteryFor(npcAttack) === null, "self-test: PHB only, so the NPC house rule is off");
+  ok(settings.homebrew === true, "self-test: the world setting is not written");
+  E.forcePhbRules(false);
+  ok(E.masteryFor(npcAttack) === "slow", "after the self-test: house rules apply again");
+  Object.assign(settings, { homebrew: false, npcMasteries: "off" });
+}
+
 console.log(`engine tests: ${pass} passed`);
