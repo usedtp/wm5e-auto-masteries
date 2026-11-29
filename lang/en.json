@@ -67,5 +67,17 @@
   "WM5EAM.nick.noWeapon": "Nick: no other equipped Light weapon for the extra attack.",
   "WM5EAM.cleave.title": "Cleave: second creature",
   "WM5EAM.cleave.hint": "Weapon mastery: make a second attack against a creature within 5 ft of the first and within your reach.",
-  "WM5EAM.cleave.none": "Don't cleave"
+  "WM5EAM.cleave.none": "Don't cleave",
+  "WM5EAM.hub.pushDirection.label": "Push: the attacker picks the direction",
+  "WM5EAM.hub.pushDirection.hint": "The attacker picks one of 8 directions.",
+  "WM5EAM.hub.pushDirection.phb": "PHB: pushed straight away from the attacker.",
+  "WM5EAM.hub.pushSlide.label": "Push: slides 45 degrees when blocked",
+  "WM5EAM.hub.pushSlide.hint": "A blocked push tries 45 degrees left or right.",
+  "WM5EAM.hub.pushSlide.phb": "PHB: the push stops at the last open square.",
+  "WM5EAM.hub.pushFull.label": "Push: always the full 10 ft",
+  "WM5EAM.hub.pushFull.hint": "The push goes as far as it can without asking.",
+  "WM5EAM.hub.pushFull.phb": "PHB: up to 10 ft, the attacker chooses.",
+  "WM5EAM.hub.npcMasteries.label": "NPCs use weapon masteries",
+  "WM5EAM.hub.npcMasteries.hint": "Lets NPCs with a Weapon Mastery feature, or all NPCs, use masteries.",
+  "WM5EAM.hub.npcMasteries.phb": "PHB: only characters with a feature such as Weapon Mastery use masteries."
 }
