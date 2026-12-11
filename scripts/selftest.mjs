@@ -31,7 +31,7 @@ async function phbSuite(t) {
   await t.scene();
   const fighter = await t.actor({
     name: "Test Fighter", type: "character",
-    prototypeToken: { actorLink: true },
+    prototypeToken: { actorLink: true, disposition: 1 },
     system: {
       abilities: { str: { value: 16 }, dex: { value: 10 }, con: { value: 14 } },
       traits: { weaponProf: { mastery: { value: ["mace", "shortsword", "club", "quarterstaff", "greatsword", "warhammer", "greataxe", "dagger"] } } }
@@ -39,7 +39,7 @@ async function phbSuite(t) {
   });
   const goblin = await t.actor({
     name: "Test Goblin", type: "npc",
-    prototypeToken: { actorLink: true },
+    prototypeToken: { actorLink: true, disposition: -1 },
     system: { attributes: { ac: { calc: "flat", flat: 5 }, hp: { value: 200, max: 200 }, movement: { speeds: { walk: 30 } } } }
   });
   await t.items(fighter, PACK, ["Mace", "Shortsword", "Club", "Quarterstaff", "Greatsword", "Warhammer", "Greataxe", "Dagger"]);
@@ -185,7 +185,7 @@ async function phbSuite(t) {
     await t.waitFor(() => goblinTok.x === start.x && goblinTok.y === start.y, { message: "goblin back after Reject" });
   });
 
-  await t.step("Push: a wall after 5 ft stops it at 5 ft, no prompt", async () => {
+  await t.step("Push: a wall after 5 ft stops it at 5 ft; the player still picks", async () => {
     await goblinHome();
     const gs = canvas.grid.size;
     const start = { x: goblinTok.x, y: goblinTok.y };
@@ -194,6 +194,9 @@ async function phbSuite(t) {
     try {
       await t.waitFor(() => canvas.walls.placeables.some(w => w.document.id === wall.id), { message: "wall drawn" });
       const card = await attack(fighter, "Warhammer", goblinTok);
+      const five = await t.waitFor(() => document.body.querySelector('.application button[data-action="5"]'), { message: "5 ft or no push prompt" });
+      t.ok(!document.body.querySelector('.application button[data-action="10"]'), "no 10 ft choice past the wall");
+      five.click();
       await t.waitFor(() => goblinTok.x === start.x + gs, { message: "goblin 5 ft east" });
       const l = await t.waitFor(() => line(card, "push"), { message: "Push line" });
       t.ok(/5 ft/.test(l.text), "line says 5 ft");
@@ -215,10 +218,10 @@ async function phbSuite(t) {
   });
   await goblin.update({ "system.traits.size": "med" });
 
-  await t.step("Cleave: a hit attacks the only creature next to the target; damage drops the Str modifier; once per turn", async () => {
+  await t.step("Cleave: a hit attacks the only hostile creature next to the target without asking; damage drops the Str modifier; once per turn", async () => {
     await goblinHome();
     const gs = canvas.grid.size;
-    const second = await t.actor({ name: "Test Goblin B", type: "npc", prototypeToken: { actorLink: true }, system: { attributes: { ac: { calc: "flat", flat: 5 }, hp: { value: 50, max: 50 } } } });
+    const second = await t.actor({ name: "Test Goblin B", type: "npc", prototypeToken: { actorLink: true, disposition: -1 }, system: { attributes: { ac: { calc: "flat", flat: 5 }, hp: { value: 50, max: 50 } } } });
     const secondTok = await t.token(second, { x: goblinTok.x, y: goblinTok.y + gs });
     const card = await attack(fighter, "Greataxe", goblinTok);
     const l = await t.waitFor(() => line(card, "cleave"), { message: "Cleave line", timeout: 10000 });

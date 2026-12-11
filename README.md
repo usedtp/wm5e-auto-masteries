@@ -47,9 +47,9 @@ All 8 masteries are built: Cleave, Graze, Nick, Push, Sap, Slow, Topple, Vex.
 
 - **Topple:** the GM presses Roll save on the attack card. A failed save makes the target Prone.
 - **Graze:** a miss posts a Graze damage card; apply it with the normal Apply button.
-- **Cleave:** on a melee hit, the second attack is rolled for you against the only creature next to the target, or the attacking player picks one. It gets its own card; roll its damage from there.
+- **Cleave:** on a melee hit, the second attack is rolled for you when the only creature in reach is hostile to the attacker. Otherwise the attacking player picks one or none, and names their token hides show as "Unknown creature". It gets its own card; roll its damage from there.
 - **Nick:** press Light attack (Nick) on the attack card during your turn. It rolls your other equipped Light weapon as part of the Attack action.
-- **Push:** the attacking player picks 5 or 10 ft when both fit. Walls, tokens and the scene edge stop it. The GM must be viewing the scene (Foundry needs the canvas to check walls).
+- **Push:** the attacking player picks how far (5 or 10 ft, as far as there is room) or no push. Walls, tokens and the scene edge stop it. The GM must be viewing the scene (Foundry needs the canvas to check walls).
 
 Live self-test: with usedtp Logger 1.1.2 or later, the GM's browser plays a short hidden test combat once after each update of this module and reports the result (see usedtp Logger's README). It checks the 2024 PHB rules: house rules are switched off in the GM's browser for the length of the test, without changing any setting.
 

@@ -16,3 +16,12 @@ One line each: what happens, what to do, date, how checked. Shared usedtp facts 
 - GM to player (Cleave extra attack) stays a plain CONFIG.queries handler, `onExtraAttackQuery`: it runs only when the sender is a GM and the activity's item is this user's. (2026-12-11)
 - Lines and their undo data live on the attack card, which the rolling player owns and can edit. `undo()` re-checks every target against the card at Reject time; keep that true for any new line type. (2026-12-11)
 - Escape every name that goes into HTML with `esc` from scripts/shared.mjs. Inferred, not checked in Foundry source: v14 DialogV2 writes button labels into HTML unescaped, so labels are escaped too; if it does escape them, a name with & shows as &amp; (cosmetic). (2026-12-11)
+
+## PHB rule fixes (2.12.0)
+- Mastery effects carry `applied` stamps with `combatId` and `combatantId`. `onCombatEnd` (deleteCombat) and `onCombatantRemoved` (deleteCombatant) end sources by those stamps on the active GM only; they reuse the same `expireSources` and `approveLines` as turn changes.
+- dnd5e leaves `system.ability` blank on an attack card when the activity uses its default. Resolve it through `message.getAssociatedActivity().ability`, never by guessing Strength. No ability found: modifier 0 plus an unclear log, so a wrong DC is visible.
+- Cleave damage is decided by the card the damage was rolled from. The third argument of `dnd5e.preRollDamageV2` (message config) is read for `data.flags.dnd5e.originatingMessage`, `data.system.originatingMessage` and `data.system.origin`. Inferred from dnd5e's attack-to-damage flow, not checked in a live world yet: if Cleave damage keeps the modifier when rolled from the sheet, check this shape first.
+- Token dispositions: FRIENDLY 1, NEUTRAL 0, HOSTILE -1, SECRET -2. Display Name modes: NONE 0, CONTROL 10, OWNER_HOVER 20, HOVER 30, OWNER 40, ALWAYS 50. A player sees the name for HOVER and ALWAYS, and for the owner modes only as owner.
+- Weapon-name matching is whole words (up to 3 joined: "Light Hammer" = lighthammer). Two different weapon keys in one name means no guess.
+- Changing when a dialog appears breaks the live self-test (scripts/selftest.mjs), which clicks prompts by `data-action`. Grep it whenever a prompt is added or removed. Sandbox tokens take their disposition from the actor's `prototypeToken`.
+- Running eslint locally: copy the shared config (node_modules/usedtp-logger/ci/eslint.config.mjs) next to an eslint install, because the config resolves its plugins from its own folder.

@@ -80,6 +80,12 @@ writes = 0; const r1 = await api.sweep();
 ok(r1.actors === 2 && r1.items === 3 && r1.world === 1 && r1.manual.length === 1, `sweep1 ${JSON.stringify(r1)}`);
 writes = 0; const r2 = await api.sweep();
 ok(writes === 0 && r2.actors === 0 && r2.world === 0, `sweep2 writes=${writes}`);
+// 13 whole-word names (WM-14): no substring guesses, joined words count, two weapons in one name is no guess
+const base = (n, cat = "martialM") => api.planItem(w("nm", n, cat)).base;
+ok(base("Spiked Chain") === "" && base("Spiked Gauntlet") === "", "Spiked Chain/Gauntlet are not a pike");
+ok(base("Great Club", "simpleM") === "greatclub" && base("Light Hammer +1", "simpleM") === "lighthammer" && base("War Pick") === "warpick", "joined words match");
+ok(base("Dagger of Venom", "simpleM") === "dagger" && base("Short Sword") === "shortsword", "whole words in longer names");
+ok(base("Spear and Dagger", "simpleM") === "", "two weapons in one name: no guess");
 // 12 settings off: no description writes
 settings.desc = false; call("ready");
 ok(api.planItem(w("aa", "Pike", "martialM")).changes["system.description.value"] === undefined, "desc off");
