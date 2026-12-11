@@ -3,6 +3,15 @@
 All notable changes to WM5E Auto Masteries. Versions follow [Semantic Versioning](https://semver.org):
 MAJOR for breaking changes, MINOR for new features, PATCH for fixes.
 
+## [2.11.0] - 2026-12-11
+### Security
+- Players' browsers now ask the GM through usedtp Logger's GM requests, which tell the GM who asked. The GM acts only on what that player owns: a Sap or Vex effect on their own actor, damage to a creature they own, and the Nick cards they made. Before, any player could make the GM's browser delete any document by its id. Requires usedtp Logger 1.8.0 or later.
+- Reject checks every line against its attack card before it undoes anything: the effect source must come from this card, a deleted card must be one this module made for it, a cleared flag must be on the attacker, Prone is removed only from the target, and a token moves back only if it is the target and within 10 ft. Anything else is skipped and logged.
+- The GM's browser makes a Cleave attack in a player's browser only when the GM asked and the weapon is that player's own.
+- Token, weapon and actor names are escaped in dialog buttons, dialog titles and GM chat cards (over-cap warning, repair, undo repair, sweep).
+### Changed
+- Tests run with node --test on the shared usedtp test kit; every pull request runs the shared usedtp check.
+
 ## [2.10.2] - 2026-11-29
 ### Fixed
 - Push and Cleave read where tokens end up, not where they are drawn. On Foundry v14 a token's position follows its move animation for a moment. An attack made right after moving could push in the wrong direction, start the push partway along the path, test the wrong squares for other tokens, or miss a Cleave target. Reject now puts the target back on its saved square.

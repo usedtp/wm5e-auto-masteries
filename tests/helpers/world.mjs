@@ -2,6 +2,8 @@
 // The kit gives users, settings, hooks, queries (with the real sender), notifications and the logger.
 // This file adds what the kit leaves out: actors, effects, chat messages, one combat, fromUuid and dice.
 import { installFoundry } from "usedtp-logger/test-kit";
+// The real GM request helper from the pinned usedtp-logger (the package exports only the kit, so import by path).
+import { registerGMRequest, requestGM, _reset as resetGMRequests } from "../../node_modules/usedtp-logger/scripts/gm-request.mjs";
 
 export const MOD = "wm5e-auto-masteries";
 
@@ -22,6 +24,8 @@ function unsetPath(obj, key) {
 /**
  * @param {object} [o]
  * @param {string} [o.me]  game.user id: "gm" (default) or "p1"
+ * The GM requests are usedtp Logger's real ones (UsedtpLogger.gm); a request from a player reaches the GM's
+ * handler through the kit's env.query with that player as the sender.
  * @returns the kit env plus: attacker, goblin, ogre, combat, messages, docs, settings, mods, logs,
  *          Actor, Message, attackMsg, damageMsg, fx, setSave
  */
@@ -49,7 +53,8 @@ export function setupWorld(o = {}) {
   const logger = game.modules.get("usedtp-logger").api;
   const register = logger.register;
   logger.register = mid => ({ ...register(mid), unclear: (k, msg, data) => { env.logged.push({ module: mid, level: "unclear", msg: k, err: msg, data }); return "logged"; } });
-  globalThis.UsedtpLogger = { forModule: mid => logger.register(mid) };
+  resetGMRequests();
+  globalThis.UsedtpLogger = { forModule: mid => logger.register(mid), gm: { register: registerGMRequest, request: requestGM } };
 
   for (const u of game.users.contents) {
     Object.defineProperty(u, "isActiveGM", { get() { return game.users.activeGM?.id === this.id; }, configurable: true });

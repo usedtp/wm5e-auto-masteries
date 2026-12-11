@@ -1,20 +1,20 @@
 import { log } from "../diag.mjs";
 import { TIMING, BUILT, attackOutcome, eligibleMastery, sourceExpires, lineText, toppleDC, grazeDamage, turnKey } from "./rules.mjs";
 import { PUSHABLE, COMPASS, direction, planPath, choosePath, distances, savedPosition, centerOf } from "./push.mjs";
+import { MOD, esc } from "../shared.mjs";
 
 /*
  * Mastery engine: applies weapon masteries per the 2024 PHB (see SPEC-masteries.md).
  * - Runs only while Automated Masteries 5e is off, only in a started combat.
- * - The active GM's browser decides and writes everything. Other browsers forward events by query.
+ * - The active GM's browser decides and writes everything. Other browsers ask it through usedtp Logger's GM requests
+ *   (UsedtpLogger.gm), which tell the GM who asked. Each request checks that the sender owns what it names.
  * - Each result is a line on the attack card. The GM approves or rejects it until the attacker's next turn starts.
  * - Effects carry their own expiry ("sources"), cleared on combat turn changes.
  */
 
-const MOD = "wm5e-auto-masteries";
 const WM5E = "wm5e";
 const HUB = "table-rules";
 const AC5E = "automated-conditions-5e";
-export const QUERY = `${MOD}.run`;
 export const QUERY_EXTRA = `${MOD}.extraAttack`;
 const NAME = { sap: "Sap (weapon mastery)", vex: "Vex (weapon mastery)", slow: "Slow (weapon mastery)" };
 const IMG = { sap: "icons/svg/downgrade.svg", vex: "icons/svg/target.svg", slow: "icons/svg/net.svg" };
@@ -149,23 +149,62 @@ function sameTarget(target, actor) {
 
 /* ---------- Running on the active GM ---------- */
 
-/** Run a job on the active GM's browser. */
-export async function runOnGM(job) {
-  if (game.user?.isActiveGM) return handle(job);
-  const gm = game.users?.activeGM;
-  if (!gm) { log().warn("no GM online: weapon mastery skipped", job); return null; }
-  return gm.query(QUERY, job, { timeout: 15000 });
+const GM_TIMEOUT = 15000;
+const own = (doc, user) => !!user?.isGM || !!doc?.testUserPermission?.(user, "OWNER");
+const onlyKeys = (data, keys) => !!data && typeof data === "object" && !Array.isArray(data) && Object.keys(data).every(k => keys.includes(k));
+const isId = v => typeof v === "string" && v.length > 0 && v.length <= 200;
+
+/**
+ * Requests the active GM answers. validate gets (data, sender) and must return true; the sender is the User the
+ * GM request came from, never a field in the data. A request never carries ids the GM later deletes or moves.
+ */
+const GM_REQUESTS = {
+  /** Damage landed on a creature the sender owns (dnd5e.applyDamage runs on the browser that applied it). */
+  damage: {
+    async validate(d, sender) {
+      if (!onlyKeys(d, ["messageId", "targetUuid"]) || !isId(d.messageId) || !isId(d.targetUuid)) return false;
+      if (game.messages.get(d.messageId)?.type !== "damage") return false;
+      return own(await fromUuid(d.targetUuid), sender);
+    },
+    handler: d => onDamageLanded({ messageId: d.messageId, targetUuid: d.targetUuid })
+  },
+  /** The sender's Sap or Vex was used by an attack roll, on an actor the sender owns. */
+  consume: {
+    async validate(d, sender) {
+      if (!onlyKeys(d, ["effectUuid"]) || !isId(d.effectUuid)) return false;
+      const effect = await fromUuid(d.effectUuid);
+      return ["sap", "vex"].includes(flag(effect, "mastery")) && own(effect?.parent, sender);
+    },
+    handler: async d => { await (await fromUuid(d.effectUuid))?.delete(); return true; }
+  },
+  /** The sender made the Nick attack from this attack card. The GM finds the Nick cards itself. */
+  nickLine: {
+    validate(d, sender) {
+      if (!onlyKeys(d, ["messageId"]) || !isId(d.messageId)) return false;
+      const message = game.messages.get(d.messageId);
+      return message?.type === "attack" && own(message.getAssociatedActor?.(), sender) && nickCards(message, sender).length > 0;
+    },
+    handler: (d, sender) => addNickLine(game.messages.get(d.messageId), sender)
+  }
+};
+
+/** Register the GM requests (init). Needs usedtp Logger 1.8.0+. */
+export function registerGMRequests() {
+  const gm = globalThis.UsedtpLogger?.gm;
+  if (!gm?.register) { log().warn("usedtp Logger 1.8.0 or later is needed: weapon masteries from players' browsers are off"); return false; }
+  for (const [name, spec] of Object.entries(GM_REQUESTS)) gm.register(MOD, name, spec);
+  return true;
 }
 
-/** Query handler on the GM. Registered as CONFIG.queries[QUERY]. */
-export async function handle(job) {
-  if (!engineActive() || !game.user?.isGM) return null;
-  switch (job?.kind) {
-    case "damage": return onDamageLanded(job);
-    case "consume": return consumeEffect(job.effectUuid);
-    case "nickLine": return addNickLine(job);
-    default: log().warn("unknown mastery job", job); return null;
-  }
+/** Ask the active GM to run a request. The answer value, or null when it was refused or could not run. */
+export async function askGM(name, data) {
+  const gm = globalThis.UsedtpLogger?.gm;
+  if (!gm?.request) { log().warn("usedtp Logger 1.8.0 or later is needed: weapon mastery skipped", { request: name }); return null; }
+  const r = await gm.request(MOD, name, data, { timeout: GM_TIMEOUT });
+  if (r?.ok) return r.value;
+  if (r?.reason === "no-gm") log().warn("no GM online: weapon mastery skipped", { request: name, ...data });
+  else log().warn(`GM request ${name} not run: ${r?.reason}`, { request: name, ...data });
+  return null;
 }
 
 /* ---------- Effects with sources ---------- */
@@ -193,18 +232,11 @@ async function addSource(holder, mastery, source, { item, targetUuid } = {}) {
   return effect;
 }
 
-async function removeSource(effectUuid, sourceId) {
-  const effect = await fromUuid(effectUuid);
+async function removeSource(effect, sourceId) {
   if (!effect) return false;
   const left = (flag(effect, "sources") ?? []).filter(s => s.id !== sourceId);
   if (left.length) await effect.setFlag(MOD, "sources", left);
   else await effect.delete();
-  return true;
-}
-
-async function consumeEffect(effectUuid) {
-  const effect = await fromUuid(effectUuid);
-  if (effect) await effect.delete();
   return true;
 }
 
@@ -228,21 +260,56 @@ export async function updateLine(message, lineId, patch) {
   await message.setFlag(MOD, "lines", lines);
 }
 
-/** Reverse what a line did: an effect source, a status, a posted card, or a moved token. */
-async function undo(line) {
-  if (line.effectUuid) await removeSource(line.effectUuid, line.id);
+/** The actor a card's single target is, or null. */
+async function cardTargetActor(message) {
+  const t = singleTarget(message);
+  if (!t) return null;
+  return (t.token ? (await fromUuid(t.token))?.actor : null) ?? (t.actor ? await fromUuid(t.actor) : null);
+}
+
+/** Cards this module made for an attack card: Graze damage (attackId) or a Cleave or Nick extra attack (fromId). */
+const madeFor = (m, message, extras) => !!m && extras.includes(flag(m, "extra")) && (flag(m, "attackId") === message.id || flag(m, "fromId") === message.id);
+
+/**
+ * Reverse what a line did: an effect source, a status, a posted card, or a moved token.
+ * Lines live on the attack card, which the player who rolled owns and can edit. So every target is checked against
+ * the card before the GM's browser touches it; anything else is skipped and logged.
+ */
+async function undo(line, message) {
+  const skip = (what, data) => log().warn(`Reject skipped ${what}: it does not belong to this attack card`, { messageId: message.id, lineId: line.id, ...data });
+  if (line.effectUuid) {
+    const effect = await fromUuid(line.effectUuid);
+    const mine = ["sap", "vex", "slow"].includes(flag(effect, "mastery"))
+      && (flag(effect, "sources") ?? []).some(s => s.id === line.id && s.messageId === message.id);
+    if (mine) await removeSource(effect, line.id);
+    else if (effect) skip("an effect", { effectUuid: line.effectUuid });
+  }
   const u = line.undo;
   if (u?.type === "status") {
     const actor = await fromUuid(u.actorUuid);
-    if (actor?.statuses?.has(u.status)) await actor.toggleStatusEffect(u.status, { active: false });
+    if (u.status !== "prone" || !actor || actor.uuid !== (await cardTargetActor(message))?.uuid) return skip("a status", { actorUuid: u.actorUuid, status: u.status });
+    if (actor.statuses?.has(u.status)) await actor.toggleStatusEffect(u.status, { active: false });
   } else if (u?.type === "message") {
-    await game.messages.get(u.messageId)?.delete();
+    const m = game.messages.get(u.messageId);
+    if (madeFor(m, message, ["graze"])) await m.delete();
+    else if (m) skip("a chat card", { id: u.messageId });
   } else if (u?.type === "messages") {
-    for (const id of u.ids ?? []) await game.messages.get(id)?.delete();
-    if (u.clearFlag) { const actor = await fromUuid(u.clearFlag.actorUuid); await actor?.unsetFlag(MOD, u.clearFlag.key); }
+    for (const id of u.ids ?? []) {
+      const m = game.messages.get(id);
+      if (madeFor(m, message, ["cleave", "nick"])) await m.delete();
+      else if (m) skip("a chat card", { id });
+    }
+    if (u.clearFlag) {
+      const actor = message.getAssociatedActor?.();
+      if (actor && u.clearFlag.actorUuid === actor.uuid && ["cleaveTurn", "nickTurn"].includes(u.clearFlag.key)) await actor.unsetFlag(MOD, u.clearFlag.key);
+      else skip("a flag", u.clearFlag);
+    }
   } else if (u?.type === "move") {
     const token = await fromUuid(u.tokenUuid);
-    if (token) await token.update({ x: u.x, y: u.y }, { animate: false });
+    const gs = token?.parent?.grid?.size ?? 100;
+    const near = token && Math.abs(token.x - u.x) <= 2 * gs && Math.abs(token.y - u.y) <= 2 * gs;
+    if (!token || token.uuid !== singleTarget(message)?.token || !near) return skip("a token move", { tokenUuid: u.tokenUuid });
+    await token.update({ x: u.x, y: u.y }, { animate: false });
   }
 }
 
@@ -250,7 +317,7 @@ async function undo(line) {
 export async function rejectLine(message, lineId) {
   const line = (flag(message, "lines") ?? []).find(l => l.id === lineId);
   if (!line || line.status !== "applied") return;
-  await undo(line);
+  await undo(line, message);
   await updateLine(message, lineId, { status: "rejected", actions: [] });
 }
 
@@ -439,7 +506,7 @@ async function applyPush({ id, attackMessage, attacker, target, targetActor, sta
   let how = "straight away";
   if (house("pushDirection")) {
     const pick = await ask(asker, {
-      title: game.i18n.format("WM5EAM.push.directionTitle", { target: name }),
+      title: game.i18n.format("WM5EAM.push.directionTitle", { target: esc(name) }),
       content: `<p>${game.i18n.localize("WM5EAM.push.directionHint")}</p>`,
       buttons: [{ action: "away", label: game.i18n.localize("WM5EAM.push.away"), default: true }, ...Object.keys(COMPASS).map(k => ({ action: k, label: k }))]
     });
@@ -457,7 +524,7 @@ async function applyPush({ id, attackMessage, attacker, target, targetActor, sta
   let pick = feet.at(-1);
   if (feet.length > 1 && !house("pushFull")) {
     const answer = await ask(asker, {
-      title: game.i18n.format("WM5EAM.push.distanceTitle", { target: name }),
+      title: game.i18n.format("WM5EAM.push.distanceTitle", { target: esc(name) }),
       content: `<p>${game.i18n.localize("WM5EAM.push.distanceHint")}</p>`,
       buttons: [...feet.slice().reverse().map((f, i) => ({ action: String(f), label: `${f} ft`, default: i === 0 })), { action: "0", label: game.i18n.localize("WM5EAM.push.none") }]
     });
@@ -496,6 +563,22 @@ export async function performExtraAttack({ activityUuid, tokenUuid, extra, fromI
   await activity.rollAttack(config, { configure: false }, { data: { flags, system: { origin: usageId } } });
   const card = game.messages.contents.findLast(m => m.type === "attack" && flag(m, "extra") === extra && flag(m, "fromId") === fromId);
   return { usageId, attackId: card?.id ?? null };
+}
+
+/**
+ * CONFIG.queries[QUERY_EXTRA]: the GM asks this browser to make a Cleave attack for a weapon this user owns.
+ * Runs only when the sender is a GM and the data names this user's own attack activity.
+ */
+export async function onExtraAttackQuery(data, { user } = {}) {
+  if (!user?.isGM) { log().warn("extra attack refused: not asked by a GM", { sender: user?.id ?? null }); return null; }
+  if (!onlyKeys(data, ["activityUuid", "tokenUuid", "extra", "fromId", "attackMode"]) || !isId(data.activityUuid) || !isId(data.fromId)
+    || !["cleave", "nick"].includes(data.extra) || (data.tokenUuid != null && !isId(data.tokenUuid))) {
+    log().warn("extra attack refused: bad request", { extra: data?.extra });
+    return null;
+  }
+  const activity = await fromUuid(data.activityUuid);
+  if (activity?.type !== "attack" || !activity.item?.isOwner) { log().warn("extra attack refused: not this user's weapon", { activityUuid: data.activityUuid }); return null; }
+  return performExtraAttack(data);
 }
 
 async function extraAttackAs(user, data) {
@@ -539,7 +622,7 @@ async function applyCleave({ id, attackMessage, attacker, target, targetActor, i
     const pick = await ask(asker, {
       title: game.i18n.localize("WM5EAM.cleave.title"),
       content: `<p>${game.i18n.localize("WM5EAM.cleave.hint")}</p>`,
-      buttons: [...candidates.map((t, i) => ({ action: t.id, label: t.name, default: i === 0 })), { action: "none", label: game.i18n.localize("WM5EAM.cleave.none") }]
+      buttons: [...candidates.map((t, i) => ({ action: t.id, label: esc(t.name), default: i === 0 })), { action: "none", label: game.i18n.localize("WM5EAM.cleave.none") }]
     });
     if (!pick || pick === "none") {
       if (pick === "none") await addLine(attackMessage, { id, mastery: "cleave", status: "approved", applied: stamp, text: "Cleave: not used." });
@@ -599,7 +682,7 @@ export async function nickAttack(message) {
   if (weapons.length > 1) {
     const pick = await foundry.applications.api.DialogV2.wait({
       window: { title: game.i18n.localize("WM5EAM.nick.title") }, rejectClose: false,
-      buttons: weapons.map((w, i) => ({ action: w.id, label: w.name, default: i === 0 }))
+      buttons: weapons.map((w, i) => ({ action: w.id, label: esc(w.name), default: i === 0 }))
     });
     weapon = weapons.find(w => w.id === pick);
     if (!weapon) return null;
@@ -608,17 +691,25 @@ export async function nickAttack(message) {
   await actor.setFlag(MOD, "nickTurn", turnKey(stamp));
   const activity = weapon.system.activities.find(a => a.type === "attack");
   const result = await performExtraAttack({ activityUuid: activity.uuid, tokenUuid: null, extra: "nick", fromId: message.id, attackMode: "offhand" });
-  await runOnGM({ kind: "nickLine", messageId: message.id, weapon: weapon.name, ids: [result.usageId, result.attackId].filter(Boolean), actorUuid: actor.uuid, stamp });
+  await askGM("nickLine", { messageId: message.id });
   return result;
 }
 
-async function addNickLine({ messageId, weapon, ids, actorUuid, stamp }) {
-  const message = game.messages.get(messageId);
+/** Nick extra-attack cards the sender made from this attack card. */
+function nickCards(message, sender) {
+  return game.messages.contents.filter(m => flag(m, "extra") === "nick" && flag(m, "fromId") === message.id && m.author?.id === sender?.id);
+}
+
+/** GM side of the Nick button: one line naming the weapon, with Reject deleting the sender's Nick cards. */
+async function addNickLine(message, sender) {
   if (!message || hasLine(message, "nick")) return null;
+  const cards = nickCards(message, sender);
+  const actor = message.getAssociatedActor?.();
+  const weapon = cards.map(m => m.getAssociatedItem?.()?.name).find(Boolean) ?? "?";
   await addLine(message, {
-    id: foundry.utils.randomID(), mastery: "nick", status: "applied", applied: stamp,
+    id: foundry.utils.randomID(), mastery: "nick", status: "applied", applied: turnStamp(actor),
     text: lineText("nick", { weapon }),
-    undo: { type: "messages", ids, clearFlag: { actorUuid, key: "nickTurn" } }
+    undo: { type: "messages", ids: cards.map(m => m.id), clearFlag: { actorUuid: actor?.uuid, key: "nickTurn" } }
   });
   return true;
 }
@@ -706,7 +797,7 @@ export async function onRolledAttack(rolls, { subject } = {}) {
   if (vex) used.push(vex);
   for (const effect of used) {
     if (effect.isOwner) await effect.delete();
-    else await runOnGM({ kind: "consume", effectUuid: effect.uuid });
+    else await askGM("consume", { effectUuid: effect.uuid });
   }
 }
 
@@ -744,7 +835,6 @@ export async function onTurnChange(combat, prior, current) {
 
 /* ---------- Chat card rendering ---------- */
 
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
 const loc = key => game.i18n.localize(`WM5EAM.lines.${key}`);
 
 function button(label, cls, onClick) {
@@ -832,4 +922,3 @@ export function warnIfOtherEngine() {
   }
 }
 
-export const _test = { esc };

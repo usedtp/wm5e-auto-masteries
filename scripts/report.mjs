@@ -1,5 +1,6 @@
 import { log } from "./diag.mjs";
 import { engineActive } from "./engine/engine.mjs";
+import { MOD, esc } from "./shared.mjs";
 
 /*
  * "Error" and "Unclear" buttons under every weapon attack and damage card, matching Roll Lessons.
@@ -7,7 +8,6 @@ import { engineActive } from "./engine/engine.mjs";
  * engine applied masteries (this module's PHB engine, or Automated Masteries 5e), and the result lines on the card. Sending, delivery to the GM and the offline queue are handled by usedtp Logger.
  */
 
-const MOD = "wm5e-auto-masteries";
 const WM5E = "wm5e";
 const COMMENT_MAX = 500;
 const CHOICES = {
@@ -16,7 +16,6 @@ const CHOICES = {
 };
 
 const loc = key => game.i18n.localize(`WM5EAM.report.${key}`);
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
 
 /** A dnd5e 6 weapon attack or damage card. */
 export function isWeaponRoll(message) {
