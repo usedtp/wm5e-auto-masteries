@@ -40,9 +40,17 @@ Hooks.once("ready", () => {
 });
 
 // Mastery lines and Error/Unclear buttons on weapon cards. A failure here never breaks the chat card.
+// The chat log re-renders every card often, so each failure is logged once per card per session, not on every render.
+const renderFailed = new Set();
+function renderError(part, err, message) {
+  const key = `${part}:${message?.id}`;
+  if (renderFailed.has(key)) return;
+  renderFailed.add(key);
+  log().error(`${part} failed`, err, { messageId: message?.id });
+}
 Hooks.on("renderChatMessageHTML", (message, html) => {
-  try { engine.renderMasteryUI(message, html); } catch (err) { log().error("mastery lines failed", err, { messageId: message?.id }); }
-  try { onRenderChatMessage(message, html); } catch (err) { log().error("report buttons failed", err, { messageId: message?.id }); }
+  try { engine.renderMasteryUI(message, html); } catch (err) { renderError("mastery lines", err, message); }
+  try { onRenderChatMessage(message, html); } catch (err) { renderError("report buttons", err, message); }
 });
 
 /* ---------- Mastery engine (2024 PHB) ---------- */

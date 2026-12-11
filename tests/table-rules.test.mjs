@@ -19,6 +19,8 @@ globalThis.game = {
   i18n: { localize: k => lang[k] ?? k }
 };
 
+// The logger adapter (scripts/diag.mjs, logger 1.9.0+) reaches usedtp Logger through globalThis.UsedtpLogger.
+globalThis.UsedtpLogger = { forModule: (id, o) => game.modules.get("usedtp-logger").api.register(id, o) };
 await import("../scripts/main.mjs");
 const engine = await import("../scripts/engine/engine.mjs");
 const KEYS = ["homebrew", "pushDirection", "pushSlide", "pushFull", "npcMasteries"];

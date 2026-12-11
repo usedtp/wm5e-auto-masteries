@@ -1,6 +1,6 @@
 # WM5E Auto Masteries
 
-2024 PHB weapon masteries for Foundry VTT v14 with dnd5e 6.0.x. Works on its own: it does not need Automated Masteries 5e or Automated Conditions 5e.
+2024 PHB weapon masteries for Foundry VTT v14 with dnd5e 6.0 or later (tested on 6.1.2). Works on its own: it does not need Automated Masteries 5e or Automated Conditions 5e.
 
 - Applies all 8 weapon masteries on attack cards, with GM Approve and Reject.
 - Sets each weapon's 2024 PHB mastery and base item as it is created.
@@ -11,9 +11,9 @@
 It never grants masteries. Players choose them at level-up or in Configure Weapons.
 
 ## Requirements
-- Foundry VTT 14.367 or later
-- dnd5e 6.0.x
-- [usedtp Logger](https://github.com/usedtp/usedtp-logger) 1.8.0 or later (Foundry offers to install it with this module). Errors and "unclear" cases show under GM Settings, usedtp Logger, Open logs.
+- Foundry VTT 14.367 or later (tested on 14.371)
+- dnd5e 6.0.0 or later (tested on 6.1.2)
+- [usedtp Logger](https://github.com/usedtp/usedtp-logger) 1.9.0 or later (Foundry offers to install it with this module). Errors and "unclear" cases show under GM Settings, usedtp Logger, Open logs.
 - Automated Masteries 5e must be off.
 - Automated Conditions 5e must be off. It sets Advantage and Disadvantage on attack rolls itself and can cancel Sap and Vex. The GM gets a warning while it is on, and the live self-test skips itself until it is off.
 

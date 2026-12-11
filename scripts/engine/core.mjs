@@ -22,12 +22,15 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 /**
  * One browser acts, even when the same GM user is logged in twice (both count as the active GM).
  * Each writes its token to the document, waits for the writes to settle, and only the token that stuck proceeds.
+ * `event` names the occasion when the key is reused (one "turn" key per combat, overwritten each turn), so flags
+ * do not grow for the whole fight.
  */
-export async function claim(doc, key) {
+export async function claim(doc, key, event = "") {
   if (!doc?.setFlag) return true;
-  await doc.setFlag(MOD, `claims.${key}`, CLIENT);
+  const token = event ? `${event}:${CLIENT}` : CLIENT;
+  await doc.setFlag(MOD, `claims.${key}`, token);
   await wait(CLAIM_MS);
-  return doc.flags?.[MOD]?.claims?.[key] === CLIENT;
+  return doc.flags?.[MOD]?.claims?.[key] === token;
 }
 
 export const engineActive = () => !game.modules?.get(WM5E)?.active;

@@ -3,6 +3,16 @@
 All notable changes to WM5E Auto Masteries. Versions follow [Semantic Versioning](https://semver.org):
 MAJOR for breaking changes, MINOR for new features, PATCH for fixes.
 
+## [2.14.0] - 2026-12-11
+### Fixed
+- A report that was not kept no longer tells the player it was queued. Without usedtp Logger, or when the logger rejects it, the player now sees "The report was not saved".
+- Card buttons (Roll save, Approve, Reject, Light attack (Nick), Apply mastery) are disabled while their action runs, so a double click acts once. Before, two quick clicks could roll Topple's save twice or make two Nick attacks.
+- A chat card that fails to draw its mastery lines or report buttons is logged once per session, not on every chat log redraw.
+### Changed
+- Requires usedtp Logger 1.9.0 or later; scripts/diag.mjs is the logger's shared adapter template.
+- The turn claim reuses one flag on the combat instead of adding one per turn, and line approvals at a turn change go out in one write.
+- README requirements match module.json (dnd5e 6.0.0 or later, tested on 6.1.2; Foundry tested on 14.371).
+
 ## [2.13.0] - 2026-12-11
 ### Fixed
 - The mastery audit macro failed on its first lines: it read a "grant" setting that was removed in 2.2.0. It also failed when Automated Masteries 5e was not installed. It now takes each character's cap and level-up picks from the module (api.masteryCap, api.levelUpPicks).
