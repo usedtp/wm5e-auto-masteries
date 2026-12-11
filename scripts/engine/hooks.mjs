@@ -100,7 +100,7 @@ export async function onTurnChange(combat, prior, current) {
   if (prior?.combatantId) events.push({ kind: "end", combatId: combat.id, round: prior.round, turn: prior.turn, combatantId: prior.combatantId });
   if (current?.combatantId) events.push({ kind: "start", combatId: combat.id, round: current.round, turn: current.turn, combatantId: current.combatantId });
   if (!events.length) return;
-  if (!(await claim(combat, `turn-${current?.round ?? 0}-${current?.turn ?? 0}`))) return;
+  if (!(await claim(combat, "turn", `${current?.round ?? 0}-${current?.turn ?? 0}`))) return;
 
   await expireSources(combatActors(combat), s => events.some(ev => sourceExpires(s, ev)));
   const start = events.find(e => e.kind === "start");

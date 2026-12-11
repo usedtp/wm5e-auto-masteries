@@ -33,3 +33,9 @@ One line each: what happens, what to do, date, how checked. Shared usedtp facts 
 - MOD, esc, flag and setting live in scripts/shared.mjs. Do not redefine them in a file.
 - The shared eslint config does not turn on no-undef (Foundry globals), so a missing import is not a lint error. After moving code between files, run eslint once with `--rule 'no-undef: error'` on the old and new files and compare the lists of undefined names: they must match.
 - The macros call the module api (masteryCap, levelUpPicks, cleaveCheck) instead of copying its rules, so they cannot drift.
+
+## Logger 1.9.0 and small fixes (2.14.0)
+- scripts/diag.mjs must be the logger's templates/diag.mjs with only MODULE_ID and TITLE changed (CI checks it from logger minimum 1.9.0). It reaches the logger through globalThis.UsedtpLogger.forModule, so older test files that mock `game.modules.get("usedtp-logger").api.register` also set `globalThis.UsedtpLogger = { forModule }` before importing.
+- log().report() outcomes: "logged", "sent", "queued" mean kept; "rejected" and the fallback's "not-saved" mean not kept. Map anything else to "not saved", never to "queued".
+- Card buttons lock by a key (message, line, action) in an in-memory set, because a chat card is redrawn with fresh buttons while an action runs.
+- Not done from WM-9: skipping the 400 ms claim when only one GM browser is open. Foundry gives a browser no count of another browser logged in as the same user, so the claim stays. The 200-message scan at a turn change is in memory only; only its writes were batched.

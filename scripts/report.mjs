@@ -60,7 +60,9 @@ export async function sendReport(category, message, { choices = [], comment = ""
     comment: String(comment ?? "").trim().slice(0, COMMENT_MAX),
     context: { ...reportContext(message), choices }
   });
-  ui.notifications?.info(loc(["logged", "sent", "queued"].includes(outcome) ? outcome : "queued"));
+  // Only these three mean the report was kept. "rejected", "not-saved" (no usedtp Logger) or anything else was not.
+  if (["logged", "sent", "queued"].includes(outcome)) ui.notifications?.info(loc(outcome));
+  else ui.notifications?.warn(loc("notSaved"));
   return outcome;
 }
 

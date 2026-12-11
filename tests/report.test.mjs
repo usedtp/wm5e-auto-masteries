@@ -20,7 +20,8 @@ globalThis.document = { createElement: t => new El(t) };
 const reports = []; const notes = [];
 let dialogResult = { choices: ["expectedNone"], comment: "test comment" };
 const settings = { reportButtons: true };
-globalThis.ui = { notifications: { info: m => notes.push(m) } };
+globalThis.ui = { notifications: { info: m => notes.push(m), warn: m => notes.push(m) } };
+let reportOutcome = "logged";
 globalThis.game = {
   i18n: { localize: k => k },
   settings: { get: (m, k) => m === "wm5e" ? true : settings[k] },
@@ -28,12 +29,14 @@ globalThis.game = {
     get: id => id === "usedtp-logger" ? { api: { register: () => ({
       error() {}, info() {}, warn() {},
       guard: async (l, fn) => fn(),
-      report: (cat, payload) => { reports.push({ cat, ...payload }); return Promise.resolve("logged"); }
+      report: (cat, payload) => { reports.push({ cat, ...payload }); return Promise.resolve(reportOutcome); }
     }) } } : { version: "9.9" }
   }
 };
 globalThis.foundry = { applications: { api: { DialogV2: { prompt: async () => dialogResult } } } };
 
+// The logger adapter (scripts/diag.mjs, logger 1.9.0+) reaches usedtp Logger through globalThis.UsedtpLogger.
+globalThis.UsedtpLogger = { forModule: (id, o) => game.modules.get("usedtp-logger").api.register(id, o) };
 const { isWeaponRoll, reportContext, onRenderChatMessage } = await import("../scripts/report.mjs");
 
 const actor = { name: "Test Fighter", uuid: "Actor.a1", system: { traits: { weaponProf: { mastery: { value: new Set(["longsword"]) } } } } };
@@ -78,6 +81,16 @@ dialogResult = { choices: [], comment: "" };
 await bars[0].children[2].listeners.click({ preventDefault() {}, stopPropagation() {} });
 await new Promise(r => setTimeout(r, 5));
 ok(reports[1]?.cat === "unclear", "Unclear click sends unclear");
+
+// A report that was not kept ("rejected", or "not-saved" without usedtp Logger) says so; it never claims "queued" (WM-16).
+const { sendReport } = await import("../scripts/report.mjs");
+for (const outcome of ["rejected", "not-saved", undefined]) {
+  notes.length = 0;
+  reportOutcome = outcome;
+  await sendReport("error", msg("attack", weapon));
+  ok(notes.length === 1 && notes[0] === "WM5EAM.report.notSaved", `outcome ${outcome}: not-saved message, not queued`);
+}
+reportOutcome = "logged";
 
 // Setting off: no bar. Non-weapon: no bar.
 settings.reportButtons = false;

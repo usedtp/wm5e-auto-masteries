@@ -9,15 +9,23 @@ import { onDamageLanded } from "./hooks.mjs";
 
 const loc = key => game.i18n.localize(`WM5EAM.lines.${key}`);
 
-function button(label, cls, onClick) {
+/** Actions running in this browser, by message, button and line. A card re-render keeps their buttons disabled. */
+const running = new Set();
+
+/** A card button. While its action runs, it is disabled (and stays so across re-renders), so a double click acts once. */
+function button(label, cls, onClick, key) {
   const b = document.createElement("button");
   b.type = "button";
   b.className = cls;
   b.textContent = label;
-  b.addEventListener("click", ev => {
+  b.disabled = running.has(key);
+  b.addEventListener("click", async ev => {
     ev.preventDefault();
     ev.stopPropagation();
-    log().guard(cls, onClick);
+    if (running.has(key)) return;
+    running.add(key);
+    b.disabled = true;
+    try { await log().guard(cls, onClick); } finally { running.delete(key); b.disabled = false; }
   });
   return b;
 }
@@ -39,10 +47,10 @@ export function renderMasteryUI(message, html) {
       text.textContent = line.text;
       row.append(text);
       if (line.status === "applied" && game.user?.isGM) {
-        for (const a of line.actions ?? []) row.append(button(a.label, `wm5eam-action-${a.id}`, () => runLineAction(message, line.id, a.id)));
+        for (const a of line.actions ?? []) row.append(button(a.label, `wm5eam-action-${a.id}`, () => runLineAction(message, line.id, a.id), `${message.id}:${line.id}:${a.id}`));
         row.append(
-          button(loc("approve"), "wm5eam-approve", () => setLineStatus(message, line.id, "approved")),
-          button(loc("reject"), "wm5eam-reject", () => rejectLine(message, line.id))
+          button(loc("approve"), "wm5eam-approve", () => setLineStatus(message, line.id, "approved"), `${message.id}:${line.id}:line`),
+          button(loc("reject"), "wm5eam-reject", () => rejectLine(message, line.id), `${message.id}:${line.id}:line`)
         );
       } else if (line.status !== "applied") {
         const tag = document.createElement("span");
@@ -58,7 +66,7 @@ export function renderMasteryUI(message, html) {
   if (message.type === "attack" && !root.querySelector?.(".wm5eam-nick") && nickAvailable(message)) {
     const row = document.createElement("div");
     row.className = "wm5eam-apply";
-    row.append(button(loc("nick"), "wm5eam-nick", () => nickAttack(message)));
+    row.append(button(loc("nick"), "wm5eam-nick", () => nickAttack(message), `${message.id}:nick`));
     root.append(row);
   }
 
@@ -68,7 +76,7 @@ export function renderMasteryUI(message, html) {
     if (attack && BUILT.has(mastery) && TIMING[mastery]?.on === "damage" && !hasLine(attack, mastery)) {
       const row = document.createElement("div");
       row.className = "wm5eam-apply";
-      row.append(button(loc("applyMastery"), "wm5eam-apply-button", () => onDamageLanded({ messageId: message.id, manual: true })));
+      row.append(button(loc("applyMastery"), "wm5eam-apply-button", () => onDamageLanded({ messageId: message.id, manual: true }), `${message.id}:apply`));
       const tray = root.querySelector?.("damage-application");
       if (tray?.after) tray.after(row); else root.append(row);
     }

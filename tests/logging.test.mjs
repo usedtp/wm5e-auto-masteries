@@ -47,6 +47,8 @@ globalThis.game = {
   }
 };
 
+// The logger adapter (scripts/diag.mjs, logger 1.9.0+) reaches usedtp Logger through globalThis.UsedtpLogger.
+globalThis.UsedtpLogger = { forModule: (id, o) => game.modules.get("usedtp-logger").api.register(id, o) };
 await import("../scripts/main.mjs");
 call("init");
 await Promise.all(call("ready"));

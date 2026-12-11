@@ -50,13 +50,18 @@ export async function expireSources(actors, pred) {
   }
 }
 
-/** Mark pending lines matching pred approved on recent attack cards. */
+/** Mark pending lines matching pred approved on recent attack cards, in one write. */
 export async function approveLines(pred) {
+  const updates = [];
   for (const message of game.messages.contents.slice(-RECENT)) {
     const lines = flag(message, "lines");
     if (!lines?.some(l => l.status === "applied" && pred(l))) continue;
-    await message.setFlag(MOD, "lines", lines.map(l => (l.status === "applied" && pred(l)) ? { ...l, status: "approved" } : l));
+    updates.push({ message, lines: lines.map(l => (l.status === "applied" && pred(l)) ? { ...l, status: "approved" } : l) });
   }
+  if (!updates.length) return;
+  const many = globalThis.ChatMessage?.implementation?.updateDocuments;
+  if (many) await many.call(ChatMessage.implementation, updates.map(u => ({ _id: u.message.id, [`flags.${MOD}.lines`]: u.lines })));
+  else for (const u of updates) await u.message.setFlag(MOD, "lines", u.lines);
 }
 
 export const combatActors = combat => [...new Map([...(combat?.combatants ?? [])].filter(c => c.actor).map(c => [c.actor.uuid, c.actor])).values()];

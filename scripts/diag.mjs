@@ -1,25 +1,28 @@
+// usedtp Logger adapter (template from usedtp-logger/templates/diag.mjs). Copy it as scripts/diag.mjs and change only
+// MODULE_ID and TITLE: CI checks the rest is the same. Every file imports log from here; nothing else talks to the logger.
 const MODULE_ID = "wm5e-auto-masteries";
 const TITLE = "WM5E Auto Masteries";
 
+const say = (fn, msg, data) => console[fn](`${MODULE_ID} | ${msg}`, data ?? "");
+
+/** Used only when usedtp Logger is not loaded: the console, and a report that says it was not saved. */
 const fallback = {
-  debug: (m, d) => console.debug(`${MODULE_ID} | ${m}`, d ?? ""),
-  info: (m, d) => console.log(`${MODULE_ID} | ${m}`, d ?? ""),
-  warn: (m, d) => console.warn(`${MODULE_ID} | ${m}`, d ?? ""),
-  error: (m, e, d) => console.error(`${MODULE_ID} | ${m}`, e, d ?? ""),
-  unclear: (k, m, d) => console.warn(`${MODULE_ID} | unclear: ${m}`, d ?? ""),
-  report: () => { ui.notifications?.warn("Install usedtp Logger to send reports."); return Promise.resolve("queued"); },
-  async guard(label, fn) {
-    try { return await fn(); } catch (err) { console.error(`${MODULE_ID} | ${label} failed`, err); return undefined; }
+  debug: (msg, data) => say("debug", msg, data),
+  info: (msg, data) => say("log", msg, data),
+  warn: (msg, data) => say("warn", msg, data),
+  error: (msg, err, data) => console.error(`${MODULE_ID} | ${msg}`, err, data ?? ""),
+  unclear: (key, msg, data) => say("warn", `unclear: ${msg}`, data),
+  report: () => Promise.resolve("not-saved"),
+  async guard(label, fn, options) {
+    try { return await fn(); } catch (err) {
+      console.error(`${MODULE_ID} | ${label} failed`, err);
+      if (options?.rethrow === true) throw err;
+      return options?.fallback;
+    }
   },
-  openReport: () => ui.notifications?.warn("Install usedtp Logger to send reports.")
+  openReport: () => globalThis.ui?.notifications?.warn("Install usedtp Logger to send reports."),
+  trace: () => []
 };
 
-let logger = null;
-
-/** The module's logger. Call it at use time (log().warn(...)), never store the result at import time. */
-export function log() {
-  if (logger) return logger;
-  const api = game.modules?.get("usedtp-logger")?.api ?? globalThis.UsedtpLogger;
-  if (api?.register) logger = api.register(MODULE_ID, { title: TITLE });
-  return logger ?? fallback;
-}
+/** The module's logger. Call it at use time (log().warn(...)); never keep the result from import time. */
+export const log = () => globalThis.UsedtpLogger?.forModule?.(MODULE_ID, { title: TITLE }) ?? fallback;

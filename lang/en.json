@@ -33,6 +33,7 @@
   "WM5EAM.report.sent": "Report sent to the GM.",
   "WM5EAM.report.logged": "Report saved in the log.",
   "WM5EAM.report.queued": "No GM is online. Your report is saved in this browser and will be sent when a GM connects.",
+  "WM5EAM.report.notSaved": "The report was not saved. Check that usedtp Logger is installed and active, then try again.",
   "WM5EAM.homebrew.name": "Allow house rules (homebrew)",
   "WM5EAM.homebrew.hint": "Off: weapon masteries follow the 2024 Player's Handbook exactly, and the house-rule settings below are ignored.",
   "WM5EAM.npcMasteries.name": "House rule: NPCs use weapon masteries",
