@@ -1,75 +1,13 @@
-// Mastery engine: PHB rules and the Sap, Vex, Slow flows, with a mocked Foundry.
+// Mastery engine: PHB rules and the Sap, Vex, Slow flows, on the shared test kit (tests/helpers/world.mjs).
 import assert from "node:assert/strict";
+import { setupWorld, MOD } from "./helpers/world.mjs";
 
 let pass = 0;
-const ok = (c, m) => { assert.ok(c, m); console.log("ok  ", m); pass++; };
+const ok = (c, m) => { assert.ok(c, m); pass++; };
 
-/* ---------- Mock Foundry ---------- */
-const MOD = "wm5e-auto-masteries";
+const w = setupWorld();
+const { attacker, goblin, ogre, combat, messages, settings, logs, Message, weapon } = w;
 let n = 0;
-const docs = new Map();
-const logs = [];
-
-class Effect {
-  constructor(parent, data) { this.parent = parent; Object.assign(this, structuredClone(data)); this.id = `e${n++}`; this.uuid = `${parent.uuid}.ActiveEffect.${this.id}`; this.flags ??= {}; docs.set(this.uuid, this); }
-  get isOwner() { return true; }
-  async setFlag(m, k, v) { const o = (this.flags[m] ??= {}); const p = k.split("."); let c = o; p.slice(0, -1).forEach(x => c = c[x] ??= {}); c[p.at(-1)] = structuredClone(v); }
-  async delete() { this.parent.effects = this.parent.effects.filter(e => e !== this); docs.delete(this.uuid); }
-}
-let saveTotal = 5;
-class Actor {
-  constructor(id, type, name) {
-    this.id = id; this.type = type; this.name = name; this.uuid = `Actor.${id}`; this.effects = []; this.items = []; this.statuses = new Set();
-    this.system = { abilities: { str: { mod: 3 }, dex: { mod: 1 } }, attributes: { prof: 2 } };
-    docs.set(this.uuid, this);
-  }
-  async toggleStatusEffect(id, { active }) { if (active) this.statuses.add(id); else this.statuses.delete(id); }
-  async rollSavingThrow(config) { this.lastSave = config; return [{ total: saveTotal }]; }
-  async createEmbeddedDocuments(t, list) { const made = list.map(d => new Effect(this, d)); this.effects.push(...made); return made; }
-}
-class Message {
-  constructor(data) { Object.assign(this, data); this.flags ??= {}; this._source = { system: { activity: { uuid: data.activityUuid ?? "Act.1" }, origin: "u0", targets: data.system?.targets ?? [] } }; this.timestamp ??= n++; this.whisper ??= []; }
-  async delete() { const i = messages.indexOf(this); if (i >= 0) messages.splice(i, 1); }
-  async setFlag(m, k, v) { const o = (this.flags[m] ??= {}); const p = k.split("."); let c = o; p.slice(0, -1).forEach(x => c = c[x] ??= {}); c[p.at(-1)] = structuredClone(v); }
-  getAssociatedItem() { return this.item; }
-  getAssociatedActor() { return this.actor; }
-  getOriginatingMessage() { return this.origin ?? this; }
-  getAssociatedRolls(type) { return this.rolls_?.filter(m => m.type === type) ?? []; }
-}
-
-const attacker = new Actor("pc1", "character", "Test Fighter");
-const goblin = new Actor("npc1", "npc", "Goblin");
-const ogre = new Actor("npc2", "npc", "Ogre");
-const weapon = mastery => ({ type: "weapon", name: "Test Weapon", uuid: "Item.w1", parent: attacker, system: { mastery, damage: { base: { types: new Set(["slashing"]) } } } });
-
-const combat = {
-  id: "c1", started: true, round: 1, turn: 0,
-  combatants: [{ id: "cbPC", actor: attacker, actorId: attacker.id }, { id: "cbG", actor: goblin, actorId: goblin.id }, { id: "cbO", actor: ogre, actorId: ogre.id }]
-};
-const messages = [];
-let wm5eActive = false;
-let ac5eActive = false;
-const settings = { homebrew: false, npcMasteries: "off" };
-
-globalThis.game = {
-  user: { id: "gm", isGM: true, isActiveGM: true, targets: new Set() },
-  users: { activeGM: { id: "gm" } },
-  modules: { get: id => id === "wm5e" ? { active: wm5eActive } : id === "automated-conditions-5e" ? { active: ac5eActive, version: "14.611.2.3" } : id === "usedtp-logger" ? { api: { register: () => logger } } : null },
-  settings: { get: (m, k) => settings[k], register() {} },
-  combats: { contents: [combat] },
-  messages: { get: id => messages.find(m => m.id === id), contents: messages },
-  i18n: { localize: k => k }
-};
-const logger = {
-  info: (m, d) => logs.push(["info", m, d]), warn: (m, d) => logs.push(["warn", m, d]), debug() {},
-  error: (m, e, d) => logs.push(["error", m, e, d]), unclear: (k, m, d) => logs.push(["unclear", k, m, d]),
-  async guard(l, fn) { try { return await fn(); } catch (err) { logs.push(["error", l, err]); return undefined; } }
-};
-globalThis.foundry = { utils: { randomID: () => `r${n++}` } };
-globalThis.CONFIG = { Dice: { DamageRoll: class { constructor(f, d, o) { this.formula = f; this.options = o; } async evaluate() { this.total = Number(this.formula); return this; } } }, DND5E: { damageTypes: { slashing: { label: "Slashing" } } } };
-globalThis.ChatMessage = { implementation: { create: async data => { const m = new Message({ id: `g${n++}`, ...data }); messages.push(m); return m; } } };
-globalThis.fromUuid = async u => docs.get(u) ?? null;
-globalThis.ui = { notifications: { warn() {}, info() {}, error() {} } };
 
 const rules = await import("../scripts/engine/rules.mjs");
 const E = await import("../scripts/engine/engine.mjs");
@@ -92,21 +30,7 @@ ok(rules.sourceExpires({ edge: "end", applied }, { kind: "end", combatId: "c1", 
 ok(!rules.sourceExpires({ edge: "start", applied }, { kind: "start", combatId: "c1", round: 2, turn: 1, combatantId: "cbG" }), "other combatant's turn does not expire it");
 
 /* ---------- Flows ---------- */
-const target = (actor, ac = 12) => ({ actor: actor.uuid, token: null, ac, name: actor.name });
-function attackMsg(mastery, total, tgt = goblin, extra = {}) {
-  const m = new Message({ id: `m${n++}`, type: "attack", item: weapon(mastery), actor: attacker, system: { mastery, targets: [target(tgt)] }, rolls: [{ total }], ...extra });
-  messages.push(m);
-  return m;
-}
-function damageMsg(attack) {
-  const usage = new Message({ id: `u${n++}`, type: "usage" });
-  usage.rolls_ = [attack];
-  attack.origin = undefined;
-  const d = new Message({ id: `d${n++}`, type: "damage", origin: usage, system: {} });
-  messages.push(d);
-  return d;
-}
-const fx = (actor, mastery) => actor.effects.find(e => e.flags[MOD]?.mastery === mastery);
+const { target, attackMsg, damageMsg, fx } = w;
 
 // Sap on hit
 const a1 = attackMsg("sap", 18);
@@ -134,11 +58,11 @@ ok(!fx(goblin, "sap"), "No mastery outside combat");
 combat.started = true;
 
 // Automated Masteries 5e active: engine idle
-wm5eActive = true;
+w.mods.wm5e.active = true;
 const a4 = attackMsg("sap", 18);
 await E.onAttackCreated(a4);
 ok(!fx(goblin, "sap"), "Engine idle while Automated Masteries 5e is active");
-wm5eActive = false;
+w.mods.wm5e.active = false;
 
 // Vex and Slow only when damage lands on the attack's target
 const v1 = attackMsg("vex", 18);
@@ -201,7 +125,7 @@ ok(fx(goblin, "slow"), "Apply weapon mastery button applies Slow without damage 
 const mt = new Message({ id: `m${n++}`, type: "attack", item: weapon("sap"), actor: attacker, system: { mastery: "sap", targets: [target(goblin), target(ogre)] }, rolls: [{ total: 18 }] });
 messages.push(mt);
 await E.onAttackCreated(mt);
-ok(logs.some(l => l[0] === "unclear" && String(l[1]).startsWith("multi-target:")), "Multiple targets: no mastery, reported as unclear");
+ok(logs.some(l => l.level === "unclear" && String(l.msg).startsWith("multi-target:")), "Multiple targets: no mastery, reported as unclear");
 
 // Rejected line is not re-applied by later damage
 const s6 = attackMsg("slow", 18, ogre);
@@ -223,13 +147,13 @@ const t1 = attackMsg("topple", 18, ogre, { system: { mastery: "topple", ability:
 await E.onAttackCreated(t1);
 const tl = t1.flags[MOD].lines[0];
 ok(tl.mastery === "topple" && tl.save.dc === 13 && tl.actions[0].id === "rollSave", "Topple: DC 8 + 3 Str + 2 PB = 13, GM Roll save action");
-saveTotal = 9;
+w.setSave(9);
 await E.runLineAction(t1, tl.id, "rollSave");
 ok(ogre.lastSave.ability === "con" && ogre.lastSave.target === 13, "Topple: Constitution save against the DC");
 ok(ogre.statuses.has("prone") && /failed/.test(t1.flags[MOD].lines[0].text), "Topple: failed save, Prone");
 await E.rejectLine(t1, tl.id);
 ok(!ogre.statuses.has("prone"), "Topple: Reject removes the Prone it added");
-saveTotal = 15;
+w.setSave(15);
 const t2 = attackMsg("topple", 18, ogre, { system: { mastery: "topple", ability: "dex", targets: [target(ogre)] } });
 await E.onAttackCreated(t2);
 ok(t2.flags[MOD].lines[0].save.dc === 11, "Topple: DC uses the ability the attack used (Dex +1)");
@@ -282,14 +206,14 @@ ok(picks.join() === "shortsword", "Nick: other equipped Light weapon only");
 ok(rules.turnKey({ combatId: "c1", round: 2, turn: 1 }) === "c1.2.1" && rules.turnKey(null) === null, "turn key for once-per-turn");
 
 // No GM online: the job is skipped and logged to usedtp Logger
-game.user.isActiveGM = false; const gm = game.users.activeGM; game.users.activeGM = null;
+game.users.get("gm").active = false;
 await E.runOnGM({ kind: "damage", messageId: "x" });
-ok(logs.some(l => l[0] === "warn" && /no GM online/.test(l[1])), "No GM online: logged to usedtp Logger");
-game.user.isActiveGM = true; game.users.activeGM = gm;
+ok(logs.some(l => l.level === "warn" && /no GM online/.test(l.msg)), "No GM online: logged to usedtp Logger");
+game.users.get("gm").active = true;
 
 // Automated Conditions 5e active: detected, GM warned once, logged to usedtp Logger
 ok(!E.conditionsModuleActive(), "Automated Conditions 5e off: not reported");
-ac5eActive = true;
+w.mods.ac5e.active = true;
 const notes = [];
 const oldWarn = ui.notifications.warn;
 ui.notifications.warn = m => notes.push(m);
@@ -297,9 +221,9 @@ ok(E.conditionsModuleActive(), "Automated Conditions 5e on: detected");
 E.warnIfOtherEngine();
 E.warnIfOtherEngine();
 ok(notes.length === 1, "Automated Conditions 5e on: GM warned once");
-ok(logs.some(l => l[0] === "warn" && /Automated Conditions 5e/.test(l[1])), "Automated Conditions 5e on: logged to usedtp Logger");
+ok(logs.some(l => l.level === "warn" && /Automated Conditions 5e/.test(l.msg)), "Automated Conditions 5e on: logged to usedtp Logger");
 ui.notifications.warn = oldWarn;
-ac5eActive = false;
+w.mods.ac5e.active = false;
 
 /* ---------- Self-test: house rules off in memory for the run ---------- */
 {
