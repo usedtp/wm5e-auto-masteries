@@ -379,12 +379,19 @@ async function applyMastery(mastery, { attackMessage, attacker, target, targetAc
   return effect;
 }
 
-/** The ability modifier the attack used (dnd5e records the ability on the attack card). */
+/**
+ * The ability modifier the attack used. dnd5e records it on the attack card; "" there means the activity's
+ * default, which the attack activity resolves itself (Finesse picks the higher of Str and Dex, ranged uses Dex).
+ */
 function attackAbilityMod(attackMessage, attacker, item) {
-  const ability = attackMessage.system?.ability
-    ?? item?.system?.activities?.find?.(a => a.type === "attack")?.ability
-    ?? "str";
-  return { ability, mod: attacker.system?.abilities?.[ability]?.mod ?? 0 };
+  const activity = attackMessage.getAssociatedActivity?.() ?? item?.system?.activities?.find?.(a => a.type === "attack");
+  const ability = attackMessage.system?.ability || activity?.ability || null;
+  const mod = ability ? attacker.system?.abilities?.[ability]?.mod : undefined;
+  if (!Number.isFinite(mod)) {
+    log().unclear(`no-ability:${attackMessage.id}`, "The attack's ability could not be found, so Topple's DC and Graze's damage use a modifier of 0.", { messageId: attackMessage.id, ability, weapon: item?.name ?? null });
+    return { ability, mod: 0 };
+  }
+  return { ability, mod };
 }
 
 /** Topple: line with the DC and a GM Roll save button. */
@@ -522,7 +529,7 @@ async function applyPush({ id, attackMessage, attacker, target, targetActor, sta
 
   const feet = distances(path, canvas.grid.distance);
   let pick = feet.at(-1);
-  if (feet.length > 1 && !house("pushFull")) {
+  if (!house("pushFull")) { // PHB "you can push": ask even when only 5 ft is open
     const answer = await ask(asker, {
       title: game.i18n.format("WM5EAM.push.distanceTitle", { target: esc(name) }),
       content: `<p>${game.i18n.localize("WM5EAM.push.distanceHint")}</p>`,
@@ -596,6 +603,17 @@ function tokenDistance(scene, a, b) {
   return best;
 }
 
+/** Token dispositions: FRIENDLY 1, NEUTRAL 0, HOSTILE -1 (SECRET -2 counts as not hostile). */
+const hostileTo = (a, b) => (a?.disposition === 1 && b?.disposition === -1) || (a?.disposition === -1 && b?.disposition === 1);
+
+/** Can this user see the token's name? Mirrors the token's Display Name setting (CONST.TOKEN_DISPLAY_MODES). */
+function nameSeenBy(tok, user) {
+  if (!user || user.isGM) return true;
+  const mode = tok.displayName ?? 0;
+  if (mode === 30 || mode === 50) return true; // HOVER, ALWAYS
+  return mode !== 0 && !!tok.actor?.testUserPermission?.(user, "OWNER"); // CONTROL, OWNER_HOVER, OWNER
+}
+
 /** Cleave: second melee attack against a creature within 5 ft of the first and within reach. Once per turn. */
 async function applyCleave({ id, attackMessage, attacker, target, targetActor, item, stamp }) {
   const activity = attackMessage.getAssociatedActivity?.() ?? item.system?.activities?.find?.(a => a.type === "attack");
@@ -617,12 +635,14 @@ async function applyCleave({ id, attackMessage, attacker, target, targetActor, i
   if (!candidates.length) return null;
 
   const asker = askerFor(attackMessage);
+  const label = t => (nameSeenBy(t, asker) ? t.name : game.i18n.localize("WM5EAM.cleave.unknown"));
   let second = candidates[0];
-  if (candidates.length > 1) {
+  // PHB "you can": ask, unless the only creature in reach is hostile to the attacker.
+  if (candidates.length > 1 || !hostileTo(attackerTok, second)) {
     const pick = await ask(asker, {
       title: game.i18n.localize("WM5EAM.cleave.title"),
       content: `<p>${game.i18n.localize("WM5EAM.cleave.hint")}</p>`,
-      buttons: [...candidates.map((t, i) => ({ action: t.id, label: esc(t.name), default: i === 0 })), { action: "none", label: game.i18n.localize("WM5EAM.cleave.none") }]
+      buttons: [...candidates.map((t, i) => ({ action: t.id, label: esc(label(t)), default: i === 0 && hostileTo(attackerTok, t) })), { action: "none", label: game.i18n.localize("WM5EAM.cleave.none"), default: !hostileTo(attackerTok, candidates[0]) }]
     });
     if (!pick || pick === "none") {
       if (pick === "none") await addLine(attackMessage, { id, mastery: "cleave", status: "approved", applied: stamp, text: "Cleave: not used." });
@@ -634,19 +654,40 @@ async function applyCleave({ id, attackMessage, attacker, target, targetActor, i
   const result = await extraAttackAs(asker, { activityUuid: activity.uuid, tokenUuid: second.uuid, extra: "cleave", fromId: attackMessage.id });
   await addLine(attackMessage, {
     id, mastery: "cleave", status: "applied", applied: stamp,
-    text: lineText("cleave", { second: second.name }),
+    text: lineText("cleave", { second: label(second) }),
     undo: { type: "messages", ids: [result?.usageId, result?.attackId].filter(Boolean), clearFlag: { actorUuid: attacker.uuid, key: "cleaveTurn" } }
   });
   log().info("cleave attack made", { messageId: attackMessage.id, second: second.name });
   return null;
 }
 
+const RECENT_ATTACKS = 50;
+
+/**
+ * Is this damage roll for a Cleave attack? The card it was rolled from decides: the clicked card, or the
+ * originating message dnd5e names in the message config. With neither (rolled from the sheet or a macro),
+ * the actor's latest attack card from the same activity decides.
+ */
+export function isCleaveDamage(config, messageConfig) {
+  const ids = [
+    config?.event?.target?.closest?.("[data-message-id]")?.dataset?.messageId,
+    messageConfig?.data?.flags?.dnd5e?.originatingMessage,
+    messageConfig?.data?.system?.originatingMessage,
+    messageConfig?.data?.system?.origin
+  ].map(v => (typeof v === "string" ? v : v?.id)).filter(Boolean);
+  for (const id of ids) {
+    const m = game.messages.get(id);
+    if (m) return flag(m, "extra") === "cleave";
+  }
+  const activity = config?.subject?.uuid;
+  if (!activity) return false;
+  const last = game.messages.contents.slice(-RECENT_ATTACKS).findLast(m => m.type === "attack" && m._source?.system?.activity?.uuid === activity);
+  return flag(last, "extra") === "cleave";
+}
+
 /** dnd5e.preRollDamageV2: the Cleave attack's damage adds the ability modifier only if it is negative. */
-export function onPreRollDamage(config) {
-  if (!engineActive()) return;
-  const id = config?.event?.target?.closest?.("[data-message-id]")?.dataset?.messageId;
-  const source = id ? game.messages.get(id) : null;
-  if ((source ? flag(source, "extra") : config?.[MOD]?.extra) !== "cleave") return;
+export function onPreRollDamage(config, dialog, messageConfig) {
+  if (!engineActive() || !isCleaveDamage(config, messageConfig)) return;
   for (const roll of config.rolls ?? []) {
     if (!roll.base || !((roll.data?.mod ?? 0) > 0)) continue;
     roll.parts = (roll.parts ?? []).filter(p => p !== "@mod");
@@ -812,25 +853,51 @@ export async function onTurnChange(combat, prior, current) {
   if (!events.length) return;
   if (!(await claim(combat, `turn-${current?.round ?? 0}-${current?.turn ?? 0}`))) return;
 
-  const actors = new Map();
-  for (const c of combat.combatants) if (c.actor) actors.set(c.actor.uuid, c.actor);
-  for (const actor of actors.values()) {
-    for (const effect of actor.effects.filter(e => flag(e, "sources"))) {
+  await expireSources(combatActors(combat), s => events.some(ev => sourceExpires(s, ev)));
+  const start = events.find(e => e.kind === "start");
+  if (start) await approveLines(l => sourceExpires({ edge: "start", applied: l.applied }, start));
+}
+
+/** Remove every source matching pred from the mastery effects on these actors. */
+async function expireSources(actors, pred) {
+  for (const actor of actors) {
+    for (const effect of (actor?.effects?.filter?.(e => flag(e, "sources")) ?? [])) {
       const sources = flag(effect, "sources");
-      const left = sources.filter(s => !events.some(ev => sourceExpires(s, ev)));
+      const left = sources.filter(s => !pred(s));
       if (left.length === sources.length) continue;
       if (left.length) await effect.setFlag(MOD, "sources", left);
       else await effect.delete();
     }
   }
+}
 
-  const start = events.find(e => e.kind === "start");
-  if (!start) return;
+/** Mark pending lines matching pred approved on recent attack cards. */
+async function approveLines(pred) {
   for (const message of game.messages.contents.slice(-RECENT)) {
     const lines = flag(message, "lines");
-    if (!lines?.some(l => l.status === "applied" && sourceExpires({ edge: "start", applied: l.applied }, start))) continue;
-    await message.setFlag(MOD, "lines", lines.map(l => (l.status === "applied" && sourceExpires({ edge: "start", applied: l.applied }, start)) ? { ...l, status: "approved" } : l));
+    if (!lines?.some(l => l.status === "applied" && pred(l))) continue;
+    await message.setFlag(MOD, "lines", lines.map(l => (l.status === "applied" && pred(l)) ? { ...l, status: "approved" } : l));
   }
+}
+
+const combatActors = combat => [...new Map([...(combat?.combatants ?? [])].filter(c => c.actor).map(c => [c.actor.uuid, c.actor])).values()];
+
+/** deleteCombat on the active GM: the fight is over, so every mastery from it ends (PHB durations run on turns). */
+export async function onCombatEnd(combat) {
+  if (!engineActive() || !game.user?.isActiveGM || !combat?.id) return;
+  const fromThis = s => s?.applied?.combatId === combat.id;
+  await expireSources(combatActors(combat), fromThis);
+  await approveLines(fromThis);
+  log().info("combat ended: weapon mastery effects removed", { combatId: combat.id });
+}
+
+/** deleteCombatant on the active GM: masteries that combatant applied end with it. */
+export async function onCombatantRemoved(combatant) {
+  if (!engineActive() || !game.user?.isActiveGM || !combatant?.id) return;
+  const combat = combatant.parent ?? combatant.combat;
+  const byThem = s => s?.applied?.combatantId === combatant.id && (!combat || s.applied.combatId === combat.id);
+  await expireSources([...combatActors(combat), combatant.actor].filter(Boolean), byThem);
+  await approveLines(byThem);
 }
 
 /* ---------- Chat card rendering ---------- */
@@ -922,3 +989,5 @@ export function warnIfOtherEngine() {
   }
 }
 
+/** For unit tests only. */
+export const _test = { hostileTo, nameSeenBy, attackAbilityMod };

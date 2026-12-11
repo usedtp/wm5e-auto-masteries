@@ -24,7 +24,6 @@ const PHB = Object.freeze({
 });
 // Weapons that have no mastery in the 2024 PHB by design (the Net is Adventuring Gear there). No GM note for these.
 const NO_PHB_MASTERY = new Set(["net"]);
-const NAME_KEYS = Object.keys(PHB).sort((a, b) => b.length - a.length);
 const WEAPON_CATS = new Set(["simpleM", "simpleR", "martialM", "martialR"]);
 const BLOCK = /<section data-wm5e-mastery[^>]*>[\s\S]*?<\/section>/g;
 
@@ -45,9 +44,26 @@ const cfg = { desc: true, infer: true, warn: true, link: true };
 
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
+/**
+ * The weapon key a name names, matching whole words: "Light Hammer +1" is lighthammer, "Spiked Chain" is nothing
+ * (not pike). Words may be joined ("Great Club" is greatclub, which wins over club). Two different weapons in one
+ * name is a guess the module does not make: logged as unclear, no key.
+ */
 function nameKey(name) {
-  const n = String(name ?? "").toLowerCase().replace(/[^a-z]/g, "");
-  return n ? (NAME_KEYS.find(k => n.includes(k)) ?? null) : null;
+  const words = String(name ?? "").toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  const spans = [];
+  for (let i = 0; i < words.length; i++) {
+    for (let j = i + 1; j <= Math.min(words.length, i + 3); j++) {
+      const key = words.slice(i, j).join("");
+      if (PHB[key]) spans.push({ key, i, j });
+    }
+  }
+  const keys = [...new Set(spans.filter(a => !spans.some(b => b !== a && b.i <= a.i && b.j >= a.j && b.j - b.i > a.j - a.i)).map(s => s.key))];
+  if (keys.length > 1) {
+    log().unclear(`ambiguous-name:${name}`, `"${name}" names more than one weapon (${keys.join(", ")}), so no base item was guessed. The GM sets Base Item on the weapon.`, { weapon: name, mastery: null, keys });
+    return null;
+  }
+  return keys[0] ?? null;
 }
 
 function blockFor(m) {
@@ -375,8 +391,8 @@ Hooks.on("dnd5e.preRollAttackV2", config => {
   try { engine.onPreRollAttack(config); } catch (err) { log().error("mastery advantage check", err, { actor: config?.subject?.actor?.name ?? null }); }
 });
 // Must stay synchronous: it changes the damage parts before the roll.
-Hooks.on("dnd5e.preRollDamageV2", config => {
-  try { engine.onPreRollDamage(config); } catch (err) { log().error("cleave damage modifier", err); }
+Hooks.on("dnd5e.preRollDamageV2", (config, dialog, message) => {
+  try { engine.onPreRollDamage(config, dialog, message); } catch (err) { log().error("cleave damage modifier", err); }
 });
 Hooks.on("dnd5e.rollAttackV2", (rolls, data) => log().guard("mastery after attack", () => engine.onRolledAttack(rolls, data), { actor: data?.subject?.actor?.name ?? null }));
 Hooks.on("dnd5e.applyDamage", (actor, amount, options) => {
@@ -384,6 +400,8 @@ Hooks.on("dnd5e.applyDamage", (actor, amount, options) => {
   return log().guard("mastery on damage", () => engine.askGM("damage", { messageId: options.origin.id, targetUuid: actor.uuid }), { messageId: options.origin.id, target: actor.name });
 });
 Hooks.on("combatTurnChange", (combat, prior, current) => log().guard("mastery turn change", () => engine.onTurnChange(combat, prior, current), { combatId: combat?.id }));
+Hooks.on("deleteCombat", combat => log().guard("mastery combat end", () => engine.onCombatEnd(combat), { combatId: combat?.id }));
+Hooks.on("deleteCombatant", combatant => log().guard("mastery combatant removed", () => engine.onCombatantRemoved(combatant), { combatantId: combatant?.id }));
 
 Hooks.once("ready", () => {
   for (const key of ["desc", "infer", "warn"]) cfg[key] = game.settings.get(MOD, key);

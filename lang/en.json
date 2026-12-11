@@ -79,5 +79,6 @@
   "WM5EAM.hub.pushFull.phb": "PHB: up to 10 ft, the attacker chooses.",
   "WM5EAM.hub.npcMasteries.label": "NPCs use weapon masteries",
   "WM5EAM.hub.npcMasteries.hint": "Lets NPCs with a Weapon Mastery feature, or all NPCs, use masteries.",
-  "WM5EAM.hub.npcMasteries.phb": "PHB: only characters with a feature such as Weapon Mastery use masteries."
+  "WM5EAM.hub.npcMasteries.phb": "PHB: only characters with a feature such as Weapon Mastery use masteries.",
+  "WM5EAM.cleave.unknown": "Unknown creature"
 }

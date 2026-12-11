@@ -3,6 +3,17 @@
 All notable changes to WM5E Auto Masteries. Versions follow [Semantic Versioning](https://semver.org):
 MAJOR for breaking changes, MINOR for new features, PATCH for fixes.
 
+## [2.12.0] - 2026-12-11
+### Fixed
+- Mastery effects end when the combat is deleted, and the effects a combatant applied end when that combatant is removed. Before, Slow, Sap and Vex from a finished fight stayed on actors until removed by hand.
+- Topple's DC and Graze's damage use the ability the attack really used. A blank ability on the attack card (Finesse or ranged weapons left on the default) now resolves through the attack itself instead of falling back to Strength. If no ability can be found, the modifier is 0 and an unclear entry is logged.
+- Cleave's damage drops a positive modifier when it is rolled from the Cleave card in any way, not only by clicking the card's button. Rolled from the sheet, the actor's latest attack card from that weapon decides.
+- Weapon names match whole words only. "Spiked Chain" no longer becomes a pike; "Great Club" and "Light Hammer" still match; a name with two weapons ("Spear and Dagger") gets no guess and is logged as unclear.
+### Changed
+- Push asks the attacking player even when only 5 ft is open, with a no-push choice (2024 PHB: "you can push"). The house rule "Push always the full 10 ft" still skips the prompt.
+- Cleave asks unless the only creature in reach is hostile to the attacker, so it never rolls against an ally or a neutral creature on its own. A creature whose name its token hides from that player shows as "Unknown creature".
+- The live self-test sets token dispositions and answers the new 5 ft Push prompt.
+
 ## [2.11.0] - 2026-12-11
 ### Security
 - Players' browsers now ask the GM through usedtp Logger's GM requests, which tell the GM who asked. The GM acts only on what that player owns: a Sap or Vex effect on their own actor, damage to a creature they own, and the Nick cards they made. Before, any player could make the GM's browser delete any document by its id. Requires usedtp Logger 1.8.0 or later.
