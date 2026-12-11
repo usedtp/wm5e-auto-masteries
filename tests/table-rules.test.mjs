@@ -19,7 +19,7 @@ globalThis.game = {
   i18n: { localize: k => lang[k] ?? k }
 };
 
-await import("../scripts/main.js");
+await import("../scripts/main.mjs");
 const engine = await import("../scripts/engine/engine.mjs");
 const KEYS = ["homebrew", "pushDirection", "pushSlide", "pushFull", "npcMasteries"];
 let pass = 0;

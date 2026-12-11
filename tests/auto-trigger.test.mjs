@@ -14,7 +14,7 @@ globalThis.game = {
 };
 // wm5e registers its user-scope setting first (its own init), default false
 game.settings.register("wm5e", "autoMasteries", { scope: "user", config: true, default: false });
-await import("../scripts/main.js");
+await import("../scripts/main.mjs");
 const run = n => Promise.all((hooks[n] ?? []).map(f => f()));
 let pass = 0, fail = 0; const ok = (c, m) => c ? pass++ : (fail++, console.log("FAIL", m));
 await run("init"); await run("ready"); await new Promise(r => setTimeout(r, 10));

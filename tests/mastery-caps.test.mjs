@@ -30,7 +30,7 @@ globalThis.ui = { notifications: { warn: m => notes.push(m) } };
 const mod = {};
 globalThis.game = { user: { id: "gm", isGM: true }, users: { activeGM: { isSelf: true } }, settings: { register() {}, get: (_, k) => settings[k], settings: new Map() },
   packs: { has: () => true }, modules: { get: id => id === "wm5e" ? undefined : mod }, actors: { contents: actors, [Symbol.iterator]: () => actors[Symbol.iterator]() }, items: [], scenes: [] };
-await import("../scripts/main.js");
+await import("../scripts/main.mjs");
 call("init"); call("ready");
 const api = mod.api;
 let pass = 0, fail = 0; const ok = (c, m) => c ? pass++ : (fail++, console.log("FAIL:", m));

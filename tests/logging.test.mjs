@@ -47,7 +47,7 @@ globalThis.game = {
   }
 };
 
-await import("../scripts/main.js");
+await import("../scripts/main.mjs");
 call("init");
 await Promise.all(call("ready"));
 await new Promise(r => setTimeout(r, 0));

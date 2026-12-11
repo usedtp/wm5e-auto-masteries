@@ -1,0 +1,62 @@
+// Mastery effects with sources: each source carries its own expiry; the effect goes when its last source does.
+import { MOD, flag } from "../shared.mjs";
+import { RECENT } from "./core.mjs";
+
+const NAME = { sap: "Sap (weapon mastery)", vex: "Vex (weapon mastery)", slow: "Slow (weapon mastery)" };
+
+const IMG = { sap: "icons/svg/downgrade.svg", vex: "icons/svg/target.svg", slow: "icons/svg/net.svg" };
+
+/**
+ * Add a source to the mastery effect on an actor, creating the effect if needed.
+ * One effect per mastery per actor (Vex: per target), so Slow and Sap never stack.
+ */
+export async function addSource(holder, mastery, source, { item, targetUuid } = {}) {
+  const existing = holder.effects.find(e => flag(e, "mastery") === mastery && (mastery !== "vex" || flag(e, "targetUuid") === targetUuid));
+  if (existing) {
+    await existing.setFlag(MOD, "sources", [...(flag(existing, "sources") ?? []), source]);
+    return existing;
+  }
+  const data = {
+    name: NAME[mastery],
+    img: IMG[mastery],
+    origin: item?.uuid ?? null,
+    disabled: false,
+    transfer: false,
+    flags: { [MOD]: { mastery, sources: [source], targetUuid: targetUuid ?? null } }
+  };
+  if (mastery === "slow") data.system = { changes: [{ key: "system.attributes.movement.bonus", type: "add", value: "-10" }] };
+  const [effect] = await holder.createEmbeddedDocuments("ActiveEffect", [data]);
+  return effect;
+}
+
+export async function removeSource(effect, sourceId) {
+  if (!effect) return false;
+  const left = (flag(effect, "sources") ?? []).filter(s => s.id !== sourceId);
+  if (left.length) await effect.setFlag(MOD, "sources", left);
+  else await effect.delete();
+  return true;
+}
+
+/** Remove every source matching pred from the mastery effects on these actors. */
+export async function expireSources(actors, pred) {
+  for (const actor of actors) {
+    for (const effect of (actor?.effects?.filter?.(e => flag(e, "sources")) ?? [])) {
+      const sources = flag(effect, "sources");
+      const left = sources.filter(s => !pred(s));
+      if (left.length === sources.length) continue;
+      if (left.length) await effect.setFlag(MOD, "sources", left);
+      else await effect.delete();
+    }
+  }
+}
+
+/** Mark pending lines matching pred approved on recent attack cards. */
+export async function approveLines(pred) {
+  for (const message of game.messages.contents.slice(-RECENT)) {
+    const lines = flag(message, "lines");
+    if (!lines?.some(l => l.status === "applied" && pred(l))) continue;
+    await message.setFlag(MOD, "lines", lines.map(l => (l.status === "applied" && pred(l)) ? { ...l, status: "approved" } : l));
+  }
+}
+
+export const combatActors = combat => [...new Map([...(combat?.combatants ?? [])].filter(c => c.actor).map(c => [c.actor.uuid, c.actor])).values()];

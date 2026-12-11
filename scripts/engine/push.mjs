@@ -1,6 +1,6 @@
 /*
  * Push (2024 PHB): on a hit, push a Large or smaller creature up to 10 ft straight away from the attacker.
- * Pure planning lives here so it is tested without Foundry; engine.mjs supplies snapping and collision.
+ * Pure planning lives here so it is tested without Foundry; masteries/push.mjs supplies snapping and collision.
  */
 
 export const PUSHABLE = new Set(["tiny", "sm", "med", "lg"]);
