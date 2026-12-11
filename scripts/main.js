@@ -1,19 +1,10 @@
-// WM5E Auto Masteries 2.9.0 for dnd5e 6.0.x on Foundry v14.
-// 2.2.0: never grants masteries; caps follow the 2024 PHB; repair/undo for over-cap characters.
-// 2.3.0: diagnostics go through usedtp Logger (scripts/diag.mjs).
-// 2.4.0: Error and Unclear buttons on weapon attack and damage cards (scripts/report.mjs).
-// 2.5.0: mastery engine per the 2024 PHB (scripts/engine/): Sap, Vex, Slow; GM Approve/Reject lines.
-// 2.7.0: Topple (GM Roll save) and Graze (damage card on a miss).
-// 2.8.0: Push (straight line, 5 or 10 ft, walls and tokens block) and its house rules.
-// 2.9.0: Cleave (second attack, own card, no positive modifier) and Nick (Light attack button).
-// 2.10.0: house rules are listed in Table Rules when that module is on.
-// 2.10.1: live self-test runs with house rules off (in memory), so it checks the PHB rules.
 // Design for low load: no compendium document loads, light chat and combat hooks,
 // changes applied in preCreate hooks (no second write), writes only on real diffs.
 
 import { log } from "./diag.mjs";
 import { onRenderChatMessage } from "./report.mjs";
 import * as engine from "./engine/engine.mjs";
+import { esc } from "./shared.mjs";
 import { masterySuite } from "./selftest.mjs";
 
 const MOD = "wm5e-auto-masteries";
@@ -203,7 +194,8 @@ function warnIfOverCap(actor) {
   const msg = `${actor.name} knows ${o.known} weapon masteries; the PHB allows ${o.cap}. Fix it in Configure Weapons, or run the repair.`;
   log().unclear(`over-cap:${actor.id}:${sig}`, msg, { actor: actor.name, actorUuid: actor.uuid, weapon: null, mastery: sourceKeys(actor), cap: o.cap });
   ui.notifications.warn(`WM5E Auto Masteries: ${msg}`);
-  ChatMessage.implementation.create({ content: `<b>WM5E Auto Masteries</b><br>${msg}`, whisper: ChatMessage.getWhisperRecipients("GM").map(u => u.id) });
+  const html = `${esc(actor.name)} knows ${o.known} weapon masteries; the PHB allows ${o.cap}. Fix it in Configure Weapons, or run the repair.`;
+  ChatMessage.implementation.create({ content: `<b>WM5E Auto Masteries</b><br>${html}`, whisper: ChatMessage.getWhisperRecipients("GM").map(u => u.id) });
 }
 function onUpdateActor(actor, changes) {
   if (foundry.utils.hasProperty(changes, KEY_PATH)) warnIfOverCap(actor);
@@ -236,7 +228,7 @@ async function repair({ apply = false, actors = null } = {}) {
       });
     }
   }
-  const lines = rows.map(r => `${r.actor.name} (cap ${r.cap}): ${apply ? "removed" : "would remove"} ${r.remove.join(", ")}${r.keep.length ? ` | keeps ${r.keep.join(", ")}` : ""}`);
+  const lines = rows.map(r => `${esc(r.actor.name)} (cap ${r.cap}): ${apply ? "removed" : "would remove"} ${esc(r.remove.join(", "))}${r.keep.length ? ` | keeps ${esc(r.keep.join(", "))}` : ""}`);
   await ChatMessage.implementation.create({
     whisper: [game.user.id],
     content: `<b>WM5E repair: ${apply ? "APPLIED" : "DRY RUN, nothing changed"}</b><br>`
@@ -256,7 +248,7 @@ async function undoRepair({ actors = null } = {}) {
     const keys = [...new Set([...sourceKeys(actor), ...rec.removed])];
     await actor.update({ [KEY_PATH]: keys });
     await actor.unsetFlag(MOD, "repair");
-    restored.push(`${actor.name}: ${rec.removed.join(", ")}`);
+    restored.push(`${esc(actor.name)}: ${esc(rec.removed.join(", "))}`);
   }
   await ChatMessage.implementation.create({
     whisper: [game.user.id],
@@ -273,7 +265,7 @@ async function processActor(actor, report) {
   for (const item of weapons) {
     const p = planItem(item._source);
     if (p.changes) updates.push({ _id: item.id, ...p.changes });
-    if (p.weapon && !p.mastery) report?.manual.push(`${actor.name}: ${item.name}`);
+    if (p.weapon && !p.mastery) report?.manual.push(`${esc(actor.name)}: ${esc(item.name)}`);
     noteManual(item._source, p, actor);
   }
   if (updates.length) await actor.updateEmbeddedDocuments("Item", updates);
@@ -365,8 +357,8 @@ Hooks.once("setup", () => log().guard("table rules register", () => engine.regis
 // Mastery engine (2024 PHB). Idle while Automated Masteries 5e is active. See SPEC-masteries.md.
 Hooks.once("init", () => {
   engine.registerEngineSettings();
-  (CONFIG.queries ??= {})[engine.QUERY] = data => log().guard("mastery query", () => engine.handle(data), { job: data });
-  CONFIG.queries[engine.QUERY_EXTRA] = data => log().guard("extra attack", () => engine.performExtraAttack(data), { extra: data?.extra });
+  engine.registerGMRequests();
+  (CONFIG.queries ??= {})[engine.QUERY_EXTRA] = (data, context) => log().guard("extra attack", () => engine.onExtraAttackQuery(data, context), { extra: data?.extra });
 });
 Hooks.once("ready", () => log().guard("mastery engine check", () => engine.warnIfOtherEngine()));
 // Live self-test, run by usedtp Logger 1.1.0+ once per new version of this module.
@@ -389,7 +381,7 @@ Hooks.on("dnd5e.preRollDamageV2", config => {
 Hooks.on("dnd5e.rollAttackV2", (rolls, data) => log().guard("mastery after attack", () => engine.onRolledAttack(rolls, data), { actor: data?.subject?.actor?.name ?? null }));
 Hooks.on("dnd5e.applyDamage", (actor, amount, options) => {
   if (!(amount > 0) || !options?.origin?.id || !engine.engineActive()) return;
-  return log().guard("mastery on damage", () => engine.runOnGM({ kind: "damage", messageId: options.origin.id, targetUuid: actor.uuid }), { messageId: options.origin.id, target: actor.name });
+  return log().guard("mastery on damage", () => engine.askGM("damage", { messageId: options.origin.id, targetUuid: actor.uuid }), { messageId: options.origin.id, target: actor.name });
 });
 Hooks.on("combatTurnChange", (combat, prior, current) => log().guard("mastery turn change", () => engine.onTurnChange(combat, prior, current), { combatId: combat?.id }));
 

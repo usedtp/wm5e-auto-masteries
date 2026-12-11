@@ -11,6 +11,7 @@ let n = 0;
 
 const rules = await import("../scripts/engine/rules.mjs");
 const E = await import("../scripts/engine/engine.mjs");
+E.registerGMRequests();
 
 /* ---------- Rules ---------- */
 ok(rules.attackOutcome({ total: 5, isCritical: true }, 20).hit, "natural 20 always hits");
@@ -207,7 +208,7 @@ ok(rules.turnKey({ combatId: "c1", round: 2, turn: 1 }) === "c1.2.1" && rules.tu
 
 // No GM online: the job is skipped and logged to usedtp Logger
 game.users.get("gm").active = false;
-await E.runOnGM({ kind: "damage", messageId: "x" });
+await E.askGM("damage", { messageId: "x", targetUuid: goblin.uuid });
 ok(logs.some(l => l.level === "warn" && /no GM online/.test(l.msg)), "No GM online: logged to usedtp Logger");
 game.users.get("gm").active = true;
 
