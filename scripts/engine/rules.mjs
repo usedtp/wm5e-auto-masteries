@@ -1,6 +1,6 @@
 /*
  * Mastery rules from the 2024 Player's Handbook, as pure functions. No Foundry globals here, so they are tested
- * directly. engine.mjs feeds them data from Foundry and acts on the result.
+ * directly. The engine modules feed them data from Foundry and acts on the result.
  */
 
 /** When each mastery is decided: on the attack roll, or when damage lands. */

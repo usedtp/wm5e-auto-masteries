@@ -3,6 +3,14 @@
 All notable changes to WM5E Auto Masteries. Versions follow [Semantic Versioning](https://semver.org):
 MAJOR for breaking changes, MINOR for new features, PATCH for fixes.
 
+## [2.13.0] - 2026-12-11
+### Fixed
+- The mastery audit macro failed on its first lines: it read a "grant" setting that was removed in 2.2.0. It also failed when Automated Masteries 5e was not installed. It now takes each character's cap and level-up picks from the module (api.masteryCap, api.levelUpPicks).
+- The Cleave check macro explained Automated Conditions 5e's Cleave rules, not this module's. It now lists every token with the module's own reasons (api.cleaveCheck): hidden, at 0 HP, too far from the first target, beyond reach, and whether it is hostile.
+### Changed
+- Code split by feature so each change touches one small file: the engine into engine/core, store, lines, prompt, queries, settings, hooks, ui and one file per mastery; main.js into main.mjs (hook wiring only), weapons.mjs, caps.mjs and legacy-wm5e.mjs. No change to play.
+- The module api adds levelUpPicks and cleaveCheck for macros.
+
 ## [2.12.0] - 2026-12-11
 ### Fixed
 - Mastery effects end when the combat is deleted, and the effects a combatant applied end when that combatant is removed. Before, Slow, Sap and Vex from a finished fight stayed on actors until removed by hand.

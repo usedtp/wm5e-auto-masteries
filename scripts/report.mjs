@@ -121,3 +121,10 @@ export function onRenderChatMessage(message, html) {
   if (!root || root.querySelector?.(".wm5eam-report")) return;
   root.append(reportBar(message));
 }
+
+export function registerReportSetting() {
+  game.settings.register(MOD, "reportButtons", {
+    name: "WM5EAM.reportButtons.name", hint: "WM5EAM.reportButtons.hint",
+    scope: "world", config: true, type: Boolean, default: true
+  });
+}

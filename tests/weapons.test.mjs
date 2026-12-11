@@ -28,7 +28,7 @@ globalThis.ui = { notifications: { warn: console.warn } };
 const mod = {};
 globalThis.game = { user: { id: "gm", isGM: true }, users: { activeGM: { isSelf: false } }, settings: { register() {}, get: (_, k) => settings[k] }, packs: { has: p => p === "dnd5e.content24" },
   modules: { get: id => id === "wm5e" ? undefined : mod }, actors, items: worldItems, scenes: [] };
-await import("../scripts/main.js");
+await import("../scripts/main.mjs");
 call("init"); call("ready");
 const api = mod.api;
 const w = (id, name, value, baseItem = "", mastery = "", desc = "") => ({ _id: id, name, type: "weapon", system: { type: { value, baseItem }, mastery, description: { value: desc } } });

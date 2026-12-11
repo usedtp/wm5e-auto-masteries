@@ -12,7 +12,7 @@ One line each: what happens, what to do, date, how checked. Shared usedtp facts 
 - tests/helpers/world.mjs installs the real `UsedtpLogger.gm` from the pinned usedtp-logger (imported by path, since the package exports only the kit). A test that switches `game.user` to "p1" and calls `askGM` reaches the GM handler with p1 as the sender, as in Foundry. (2026-12-11)
 
 ## GM requests and Reject (2.11.0)
-- Player to GM: `askGM(name, data)` in engine.mjs over `UsedtpLogger.gm` (logger 1.8.0+). Each request in `GM_REQUESTS` has a validate that checks the sender owns what the data names and rejects unknown keys. Never put ids the GM will delete, move or flag into a request; let the GM find them (Nick: cards with extra "nick", fromId this card and author the sender). (2026-12-11)
+- Player to GM: `askGM(name, data)` in engine/queries.mjs over `UsedtpLogger.gm` (logger 1.8.0+). Each request in `GM_REQUESTS` has a validate that checks the sender owns what the data names and rejects unknown keys. Never put ids the GM will delete, move or flag into a request; let the GM find them (Nick: cards with extra "nick", fromId this card and author the sender). (2026-12-11)
 - GM to player (Cleave extra attack) stays a plain CONFIG.queries handler, `onExtraAttackQuery`: it runs only when the sender is a GM and the activity's item is this user's. (2026-12-11)
 - Lines and their undo data live on the attack card, which the rolling player owns and can edit. `undo()` re-checks every target against the card at Reject time; keep that true for any new line type. (2026-12-11)
 - Escape every name that goes into HTML with `esc` from scripts/shared.mjs. Inferred, not checked in Foundry source: v14 DialogV2 writes button labels into HTML unescaped, so labels are escaped too; if it does escape them, a name with & shows as &amp; (cosmetic). (2026-12-11)
@@ -25,3 +25,11 @@ One line each: what happens, what to do, date, how checked. Shared usedtp facts 
 - Weapon-name matching is whole words (up to 3 joined: "Light Hammer" = lighthammer). Two different weapon keys in one name means no guess.
 - Changing when a dialog appears breaks the live self-test (scripts/selftest.mjs), which clicks prompts by `data-action`. Grep it whenever a prompt is added or removed. Sandbox tokens take their disposition from the actor's `prototypeToken`.
 - Running eslint locally: copy the shared config (node_modules/usedtp-logger/ci/eslint.config.mjs) next to an eslint install, because the config resolves its plugins from its own folder.
+
+## File layout (2.13.0)
+- scripts/main.mjs is hook wiring only (one init, one setup, one ready). Features: weapons.mjs (weapon data, description note, sweep), caps.mjs (PHB caps, over-cap warning, repair), legacy-wm5e.mjs (Automated Masteries 5e auto-trigger), report.mjs, selftest.mjs.
+- scripts/engine/engine.mjs is only a list of re-exports; everything imports the engine through it. The code is in core.mjs (state, house rules, claim, lookups, attack ability), store.mjs (effects with sources), lines.mjs (card lines, Reject), prompt.mjs (asking a player), queries.mjs (GM requests, extra-attack query), settings.mjs, hooks.mjs, ui.mjs, and masteries/<name>.mjs. rules.mjs and push.mjs stay pure (no Foundry globals).
+- To change one mastery, read masteries/<name>.mjs and what it imports. Sap, Slow and Vex are in masteries/index.mjs (they are only effects with sources).
+- MOD, esc, flag and setting live in scripts/shared.mjs. Do not redefine them in a file.
+- The shared eslint config does not turn on no-undef (Foundry globals), so a missing import is not a lint error. After moving code between files, run eslint once with `--rule 'no-undef: error'` on the old and new files and compare the lists of undefined names: they must match.
+- The macros call the module api (masteryCap, levelUpPicks, cleaveCheck) instead of copying its rules, so they cannot drift.

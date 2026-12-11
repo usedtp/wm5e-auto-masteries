@@ -97,3 +97,22 @@ test("WM-4: a token's name shows to a player only as its Display Name setting al
   assert.equal(nameSeenBy(tok(40), p1), false, "Owner modes hide it from a non-owner");
   assert.equal(nameSeenBy(tok(40, attacker), p1), true, "and show it to the owner");
 });
+
+test("cleaveCheck: every reason a token is out of Cleave's reach is listed (shared with the cleave-check macro)", () => {
+  // 5 ft squares; distance = Chebyshev squares x 5.
+  const grid = { size: 100, getOffset: p => ({ i: Math.floor(p.y / 100), j: Math.floor(p.x / 100) }), getCenterPoint: o => ({ x: o.j * 100 + 50, y: o.i * 100 + 50 }),
+    measurePath: ([a, b]) => ({ distance: 5 * Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) / 100 }) };
+  const tok = (id, col, row, o = {}) => ({ id, x: col * 100, y: row * 100, width: 1, height: 1, actor: { system: { attributes: { hp: { value: o.hp ?? 5 } } } }, hidden: !!o.hidden, disposition: o.disp ?? -1, name: id });
+  const me = tok("me", 0, 0, { disp: 1 }), first = tok("first", 1, 0);
+  const near = tok("near", 1, 1), far = tok("far", 3, 0), hidden = tok("hidden", 2, 1, { hidden: true }), down = tok("down", 0, 1, { hp: 0 }), ally = tok("ally", 1, 1, { disp: 1 });
+  const scene = { grid, tokens: [me, first, near, far, hidden, down, ally] };
+  const r = Object.fromEntries(E.cleaveCheck(scene, me, first, { system: { properties: new Set() } }).map(c => [c.token.id, c]));
+  assert.equal(r.near.ok, true); assert.equal(r.near.hostile, true);
+  assert.equal(r.ally.ok, true); assert.equal(r.ally.hostile, false, "an ally can be reached but is asked about");
+  assert.ok(!r.far.ok && r.far.why.some(w => /first target/.test(w)) && r.far.why.some(w => /reach 5/.test(w)));
+  assert.deepEqual(r.hidden.why, ["hidden", "10 ft from the attacker (reach 5)"]);
+  assert.deepEqual(r.down.why, ["at 0 HP"]);
+  assert.ok(!("me" in r) && !("first" in r));
+  const pike = Object.fromEntries(E.cleaveCheck(scene, me, first, { system: { properties: new Set(["rch"]) } }).map(c => [c.token.id, c]));
+  assert.deepEqual(pike.hidden.why, ["hidden"], "reach weapons reach 10 ft");
+});
