@@ -1,9 +1,9 @@
-// A small dnd5e world for engine tests, built on the shared usedtp test kit (usedtp-logger/test-kit).
-// The kit gives users, settings, hooks, queries (with the real sender), notifications and the logger.
-// This file adds what the kit leaves out: actors, effects, chat messages, one combat, fromUuid and dice.
-import { installFoundry } from "usedtp-logger/test-kit";
-// The real GM request helper from the pinned usedtp-logger (the package exports only the kit, so import by path).
-import { registerGMRequest, requestGM, _reset as resetGMRequests } from "../../node_modules/usedtp-logger/scripts/gm-request.mjs";
+// A small dnd5e world for engine tests, built on the shared usedtp test kit v2 (installWorld, usedtp-logger/test-kit).
+// The kit gives users, settings, hooks, queries (with the real sender), notifications, the logger with unclear(),
+// and UsedtpLogger.gm (the real GM request helper).
+// KIT-GAP: the dnd5e parts below (attack, damage and usage cards and how dnd5e links them, toggleStatusEffect,
+// rollSavingThrow, DamageRoll) are not in the kit. The engine reads them from plain objects, so they stay here.
+import { installWorld } from "usedtp-logger/test-kit";
 
 export const MOD = "wm5e-auto-masteries";
 
@@ -24,13 +24,14 @@ function unsetPath(obj, key) {
 /**
  * @param {object} [o]
  * @param {string} [o.me]  game.user id: "gm" (default) or "p1"
+ * @param {import("node:test").TestContext} [o.t]  fake time for this test (see fastTime)
  * The GM requests are usedtp Logger's real ones (UsedtpLogger.gm); a request from a player reaches the GM's
  * handler through the kit's env.query with that player as the sender.
  * @returns the kit env plus: attacker, goblin, ogre, combat, messages, docs, settings, mods, logs,
  *          Actor, Message, attackMsg, damageMsg, fx, setSave
  */
 export function setupWorld(o = {}) {
-  const env = installFoundry({
+  const env = installWorld({
     users: [{ id: "gm", name: "GM", isGM: true }, { id: "p1", name: "Player" }, { id: "p2", name: "Other player" }],
     me: o.me ?? "gm",
     modules: {
@@ -48,13 +49,6 @@ export function setupWorld(o = {}) {
   const settings = { homebrew: false, npcMasteries: "off", pushDirection: false, pushSlide: false, pushFull: false };
   const get = game.settings.get;
   game.settings.get = (m, k) => (m === MOD && k in settings ? settings[k] : get(m, k));
-
-  // The kit's logger stub has no unclear(); the engine uses it.
-  const logger = game.modules.get("usedtp-logger").api;
-  const register = logger.register;
-  logger.register = mid => ({ ...register(mid), unclear: (k, msg, data) => { env.logged.push({ module: mid, level: "unclear", msg: k, err: msg, data }); return "logged"; } });
-  resetGMRequests();
-  globalThis.UsedtpLogger = { forModule: mid => logger.register(mid), gm: { register: registerGMRequest, request: requestGM } };
 
   for (const u of game.users.contents) {
     Object.defineProperty(u, "isActiveGM", { get() { return game.users.activeGM?.id === this.id; }, configurable: true });
@@ -158,6 +152,26 @@ export function setupWorld(o = {}) {
     attacker, goblin, ogre, combat, messages, docs, settings, mods,
     logs: env.logged, Actor, Message, Effect, weapon, target, attackMsg, damageMsg, fx,
     setSave: v => { saveTotal = v; },
-    at: level => env.logged.filter(e => e.level === level)
-  });
+    at: level => env.logged.filter(e => e.level === level),
+    /** Unclear notes whose key starts with prefix (the kit logs them as warn, category "unclear-auto"). */
+    unclear: prefix => env.logged.filter(e => e.category === "unclear-auto" && String(e.key).startsWith(prefix))
+  }, o.t ? fastTime(o.t) : {});
+}
+
+/**
+ * Fake time for one test: setTimeout runs on node:test's mock clock, which moves 100 ms on each turn of the
+ * (real) event loop. The engine's 400 ms claim wait then takes a few turns instead of 400 ms of real time.
+ * The 60 s player prompt would need 600 turns, so a prompt a test answers never times out by accident.
+ */
+export function fastTime(t) {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let on = true;
+  const step = () => {
+    if (!on) return;
+    try { t.mock.timers.tick(100); } catch { on = false; return; }
+    setImmediate(step);
+  };
+  setImmediate(step);
+  t.after(() => { on = false; });
+  return {};
 }

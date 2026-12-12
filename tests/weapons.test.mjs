@@ -1,94 +1,102 @@
-import fs from "node:fs";
-const M = JSON.parse(fs.readFileSync(new URL("./fixtures/masteries.json", import.meta.url)));
-const isObj = v => v && typeof v === "object" && !Array.isArray(v);
-const deepClone = o => structuredClone(o);
-function mergeObject(t, s) { for (const [k, v] of Object.entries(s)) { if (isObj(v) && isObj(t[k])) mergeObject(t[k], v); else t[k] = deepClone(v); } return t; }
-function expandObject(o) { const r = {}; for (const [k, v] of Object.entries(o)) { const p = k.split("."); let c = r; p.slice(0, -1).forEach(x => c = c[x] ??= {}); c[p.at(-1)] = v; } return r; }
-function setFlat(obj, k, v) { const p = k.split("."); let c = obj; p.slice(0, -1).forEach(x => c = c[x] ??= {}); c[p.at(-1)] = v; }
-const hooks = {}; let writes = 0, chat = [];
-globalThis.foundry = { utils: { expandObject, mergeObject, deepClone, debounce: (fn, ms) => () => { clearTimeout(fn._t); fn._t = setTimeout(fn, ms); } } };
-globalThis.CONFIG = { DND5E: { weaponMasteries: M } };
-globalThis.Hooks = { on: (n, f) => (hooks[n] ??= []).push(f), once: (n, f) => (hooks[n] ??= []).push(f) };
-const call = (n, ...a) => hooks[n].forEach(f => f(...a));
-class Item { constructor(src, parent) { this._source = src; this.parent = parent; this.id = src._id; this.type = src.type; this.name = src.name; }
-  get system() { return this._source.system; }
-  updateSource(c) { mergeObject(this._source, c); } }
-class Actor { constructor(src) { this._source = src; this.type = src.type; this.name = src.name; this.items = (src.items ?? []).map(i => new Item(i, this)); }
-  get itemTypes() { return { weapon: this.items.filter(i => i.type === "weapon") }; }
-  get system() { return { traits: { weaponProf: { mastery: { value: new Set(this._source.system?.traits?.weaponProf?.mastery?.value ?? []) } } } }; }
-  updateSource(c) { mergeObject(this._source, c); this.items = (this._source.items ?? []).map(i => new Item(i, this)); }
-  async updateEmbeddedDocuments(_, ups) { writes++; for (const u of ups) { const it = this.items.find(i => i.id === u._id); for (const [k, v] of Object.entries(u)) if (k !== "_id") setFlat(it._source, k, v); } }
-  async update(c) { writes++; for (const [k, v] of Object.entries(c)) setFlat(this._source, k, v); } }
-const settings = { desc: true, infer: true, grant: true };
-const actors = [];
-const worldItems = [];
-globalThis.Item = { implementation: { updateDocuments: async ups => { writes++; for (const u of ups) { const it = worldItems.find(i => i.id === u._id); for (const [k, v] of Object.entries(u)) if (k !== "_id") setFlat(it._source, k, v); } } } };
-globalThis.ChatMessage = { implementation: { create: async m => chat.push(m.content) }, getWhisperRecipients: () => [] };
-globalThis.ui = { notifications: { warn: console.warn } };
-const mod = {};
-globalThis.game = { user: { id: "gm", isGM: true }, users: { activeGM: { isSelf: false } }, settings: { register() {}, get: (_, k) => settings[k] }, packs: { has: p => p === "dnd5e.content24" },
-  modules: { get: id => id === "wm5e" ? undefined : mod }, actors, items: worldItems, scenes: [] };
-await import("../scripts/main.mjs");
-call("init"); call("ready");
-const api = mod.api;
-const w = (id, name, value, baseItem = "", mastery = "", desc = "") => ({ _id: id, name, type: "weapon", system: { type: { value, baseItem }, mastery, description: { value: desc } } });
-let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log("FAIL:", m)); };
-const REF = M.push.reference;
+// Weapon data (2024 PHB Mastery column): base item and mastery inferred from the name, the description note,
+// natural attacks left alone, and the GM sweep. On the shared kit through tests/helpers/module.mjs.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { loadModule, MOD, MASTERIES, weapon as w, draftActor, draftItem } from "./helpers/module.mjs";
 
-// 1 preCreateItem on NPC weapon with no base item
-let it = new Item(w("a", "Greatclub", "simpleM"), null); call("preCreateItem", it, {}, {}, "gm");
-ok(it._source.system.type.baseItem === "greatclub" && it._source.system.mastery === "push", "infer base+mastery");
-ok(it._source.system.description.value.includes(REF), "push link");
-// 2 idempotent
-ok(api.planItem(it._source).changes === null, "idempotent");
-// 3 natural attacks untouched
-ok(api.planItem(w("b", "Bite", "natural")).changes === null, "bite untouched");
-ok(api.planItem(w("c", "Unarmed Strike", "natural")).changes === null, "unarmed untouched");
-// 4 v1.2 block untouched; v1.1 text block upgraded; duplicates collapsed; normalized HTML tolerated
+const env = await loadModule();
+const { api } = env;
+const REF = MASTERIES.push.reference;
 const v12 = `<p>x</p><section data-wm5e-mastery="push"><p>Mastery: @UUID[${REF}]{Push}</p></section>`;
-ok(api.planItem(w("d", "Greatclub", "simpleM", "greatclub", "push", v12)).changes === null, "v1.2 block kept");
-const v11 = `<p>x</p><section data-wm5e-mastery="push"><p><strong>Mastery: Push.</strong> text</p></section>`;
-let p = api.planItem(w("e", "Greatclub", "simpleM", "greatclub", "push", v11));
-ok(p.changes?.["system.description.value"]?.includes(REF) && !p.changes["system.description.value"].includes("<strong>"), "v1.1 upgraded");
-p = api.planItem(w("f", "Greatclub", "simpleM", "greatclub", "push", v12 + v12.slice(8)));
-ok((p.changes?.["system.description.value"].match(/data-wm5e-mastery/g) ?? []).length === 1, "duplicates collapsed");
-const norm = `<p>x</p>\n<section data-wm5e-mastery="push">\n  <p>Mastery: @UUID[${REF}]{Push}</p>\n</section>`;
-ok(api.planItem(w("g", "Greatclub", "simpleM", "greatclub", "push", norm)).changes === null, "normalized HTML no rewrite");
-// 5 existing mastery respected (no override)
-ok(api.planItem(w("h", "Club", "simpleM", "club", "sap", "")).changes?.["system.mastery"] === undefined, "keeps set mastery");
-// 6 homebrew no match
-p = api.planItem(w("i", "Psychic Blade", "simpleM"));
-ok(p.weapon && !p.mastery && p.changes === null, "homebrew unresolved");
-// 7 compendium target skipped
-it = new Item(w("j", "Mace", "simpleM"), null); call("preCreateItem", it, {}, { pack: "world.x" }, "gm");
-ok(!it._source.system.mastery, "pack skipped");
-// 8 preCreateActor character
-let pc = new Actor({ name: "Teddy", type: "character", system: {}, items: [w("k", "Halberd", "martialM", "halberd"), w("l", "Handaxe", "simpleM"), { _id: "m", name: "Rope", type: "loot", system: {} }] });
-call("preCreateActor", pc, {}, {}, "gm");
-ok(!pc._source.system.traits, "2.2: no keys granted");
-ok(pc._source.items[0].system.mastery === "cleave" && pc._source.items[1].system.mastery === "vex" && pc._source.items[2].type === "loot", "pc items");
-// 9 preCreateActor NPC: no keys
-let npc = new Actor({ name: "Ogre", type: "npc", system: {}, items: [w("n", "Greatclub", "simpleM"), w("o", "Javelin", "simpleM")] });
-call("preCreateActor", npc, {}, {}, "gm");
-ok(!npc._source.system.traits && npc._source.items[1].system.mastery === "slow", "npc no keys, items set");
-// 11 sweep then re-sweep = zero writes
-actors.push(new Actor({ name: "Bandit", type: "npc", system: {}, items: [w("t", "Scimitar", "martialM"), w("u", "Light Crossbow", "simpleR"), w("v", "Bite", "natural")] }));
-actors.push(new Actor({ name: "Wolf", type: "npc", system: {}, items: [w("w", "Bite", "natural")] }));
-actors.push(new Actor({ name: "Kit", type: "character", system: {}, items: [w("x", "Longsword", "martialM", "longsword", "sap", v12), w("y", "Psychic Blade", "simpleM")] }));
-worldItems.push(new Item(w("z", "Warhammer", "martialM"), null));
-writes = 0; const r1 = await api.sweep();
-ok(r1.actors === 2 && r1.items === 3 && r1.world === 1 && r1.manual.length === 1, `sweep1 ${JSON.stringify(r1)}`);
-writes = 0; const r2 = await api.sweep();
-ok(writes === 0 && r2.actors === 0 && r2.world === 0, `sweep2 writes=${writes}`);
-// 13 whole-word names (WM-14): no substring guesses, joined words count, two weapons in one name is no guess
-const base = (n, cat = "martialM") => api.planItem(w("nm", n, cat)).base;
-ok(base("Spiked Chain") === "" && base("Spiked Gauntlet") === "", "Spiked Chain/Gauntlet are not a pike");
-ok(base("Great Club", "simpleM") === "greatclub" && base("Light Hammer +1", "simpleM") === "lighthammer" && base("War Pick") === "warpick", "joined words match");
-ok(base("Dagger of Venom", "simpleM") === "dagger" && base("Short Sword") === "shortsword", "whole words in longer names");
-ok(base("Spear and Dagger", "simpleM") === "", "two weapons in one name: no guess");
-// 12 settings off: no description writes
-settings.desc = false; call("ready");
-ok(api.planItem(w("aa", "Pike", "martialM")).changes["system.description.value"] === undefined, "desc off");
-console.log(`${pass} passed, ${fail} failed`); console.log(chat.at(-1));
 
-if (fail) process.exitCode = 1;
+test("a new weapon with no base item gets its base item, mastery and the mastery link before it is saved", () => {
+  const it = draftItem(w("Greatclub", "simpleM"));
+  Hooks.call("preCreateItem", it, it.toObject(), {}, "gm");
+  assert.equal(it.system.type.baseItem, "greatclub");
+  assert.equal(it.system.mastery, "push");
+  assert.ok(it.system.description.value.includes(REF));
+  assert.equal(api.planItem(it._source).changes, null, "planning again changes nothing");
+});
+
+test("natural attacks are left alone", () => {
+  assert.equal(api.planItem(w("Bite", "natural")).changes, null);
+  assert.equal(api.planItem(w("Unarmed Strike", "natural")).changes, null);
+});
+
+test("description note: the current block is kept, an old text block is upgraded, duplicates collapse, reformatted HTML is not rewritten", () => {
+  assert.equal(api.planItem(w("Greatclub", "simpleM", "greatclub", "push", v12)).changes, null);
+  const v11 = `<p>x</p><section data-wm5e-mastery="push"><p><strong>Mastery: Push.</strong> text</p></section>`;
+  const up = api.planItem(w("Greatclub", "simpleM", "greatclub", "push", v11)).changes?.["system.description.value"];
+  assert.ok(up?.includes(REF) && !up.includes("<strong>"));
+  const dup = api.planItem(w("Greatclub", "simpleM", "greatclub", "push", v12 + v12.slice(8))).changes?.["system.description.value"];
+  assert.equal((dup.match(/data-wm5e-mastery/g) ?? []).length, 1);
+  const norm = `<p>x</p>\n<section data-wm5e-mastery="push">\n  <p>Mastery: @UUID[${REF}]{Push}</p>\n</section>`;
+  assert.equal(api.planItem(w("Greatclub", "simpleM", "greatclub", "push", norm)).changes, null);
+});
+
+test("a mastery already set on the weapon is kept", () => {
+  assert.equal(api.planItem(w("Club", "simpleM", "club", "sap")).changes?.["system.mastery"], undefined);
+});
+
+test("a homebrew weapon with no PHB match stays unresolved", () => {
+  const p = api.planItem(w("Psychic Blade", "simpleM"));
+  assert.ok(p.weapon && !p.mastery);
+  assert.equal(p.changes, null);
+});
+
+test("an item created in a compendium is skipped", () => {
+  const it = draftItem(w("Mace", "simpleM"));
+  Hooks.call("preCreateItem", it, it.toObject(), { pack: "world.x" }, "gm");
+  assert.ok(!it.system.mastery);
+});
+
+test("a new character gets weapon data but no mastery keys (keys come from dnd5e level-up)", () => {
+  const pc = draftActor({ name: "New Fighter", type: "character", items: [w("Halberd", "martialM", "halberd"), w("Handaxe", "simpleM"), { name: "Rope", type: "loot", system: {} }] });
+  Hooks.call("preCreateActor", pc, pc.toObject(), {}, "gm");
+  const [halberd, handaxe, rope] = pc._source.items;
+  assert.ok(!pc.system.traits);
+  assert.equal(halberd.system.mastery, "cleave");
+  assert.equal(handaxe.system.mastery, "vex");
+  assert.equal(rope.type, "loot");
+});
+
+test("a new NPC gets weapon data and no keys", () => {
+  const npc = draftActor({ name: "Ogre", type: "npc", items: [w("Greatclub", "simpleM"), w("Javelin", "simpleM")] });
+  Hooks.call("preCreateActor", npc, npc.toObject(), {}, "gm");
+  assert.ok(!npc.system.traits);
+  assert.equal(npc._source.items[1].system.mastery, "slow");
+});
+
+test("sweep fixes actors and world items, lists homebrew weapons, and a second sweep writes nothing", async () => {
+  env.actor({ name: "Bandit", type: "npc", items: [w("Scimitar", "martialM"), w("Light Crossbow", "simpleR"), w("Bite", "natural")] });
+  env.actor({ name: "Wolf", type: "npc", items: [w("Bite", "natural")] });
+  env.actor({ name: "Test Knight", type: "character", items: [w("Longsword", "martialM", "longsword", "sap", v12), w("Psychic Blade", "simpleM")] });
+  env.item(null, w("Warhammer", "martialM"));
+  const r1 = await api.sweep();
+  assert.deepEqual({ actors: r1.actors, items: r1.items, world: r1.world, manual: r1.manual.length }, { actors: 2, items: 3, world: 1, manual: 1 });
+  assert.match(env.messages.contents.at(-1).content, /1 weapon needs manual setup/);
+  const writes = env.updates.length;
+  const r2 = await api.sweep();
+  assert.equal(env.updates.length, writes, "no writes");
+  assert.equal(r2.actors, 0);
+  assert.equal(r2.world, 0);
+});
+
+test("weapon names match whole words: no substring guesses, joined words count, two weapons in one name is no guess", () => {
+  const base = (n, cat = "martialM") => api.planItem(w(n, cat)).base;
+  assert.equal(base("Spiked Chain"), "", "not a pike");
+  assert.equal(base("Spiked Gauntlet"), "");
+  assert.equal(base("Great Club", "simpleM"), "greatclub");
+  assert.equal(base("Light Hammer +1", "simpleM"), "lighthammer");
+  assert.equal(base("War Pick"), "warpick");
+  assert.equal(base("Dagger of Venom", "simpleM"), "dagger");
+  assert.equal(base("Short Sword"), "shortsword");
+  assert.equal(base("Spear and Dagger", "simpleM"), "");
+});
+
+test("with the description setting off, no description is written", async () => {
+  await game.settings.set(MOD, "desc", false);
+  try {
+    assert.equal(api.planItem(w("Pike", "martialM")).changes["system.description.value"], undefined);
+  } finally { await game.settings.set(MOD, "desc", true); }
+});

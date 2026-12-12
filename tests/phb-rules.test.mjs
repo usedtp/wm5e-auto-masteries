@@ -1,11 +1,12 @@
 // 2024 PHB rule fixes: effects end with the fight (WM-3), Topple and Graze use the attack's real ability (WM-10),
 // Cleave damage is found from the roll's own card (WM-11), Cleave asks and hides unseen names (WM-4).
-import test from "node:test";
+import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { setupWorld, MOD } from "./helpers/world.mjs";
+import { setupWorld, fastTime, MOD } from "./helpers/world.mjs";
 
 const w = setupWorld();
 const { attacker, goblin, ogre, combat, Message, messages } = w;
+beforeEach(t => fastTime(t)); // the engine's 400 ms claim wait runs on fake time
 const E = await import("../scripts/engine/engine.mjs");
 const { hostileTo, nameSeenBy, attackAbilityMod } = E._test;
 
@@ -57,7 +58,7 @@ test("WM-10: no ability found logs unclear and uses 0, not Strength", () => {
   const m = new Message({ id: "ab3", system: { ability: "" } });
   m.getAssociatedActivity = () => ({ ability: "" });
   assert.deepEqual(attackAbilityMod(m, attacker, null), { ability: null, mod: 0 });
-  assert.ok(w.at("unclear").some(l => l.msg === "no-ability:ab3"));
+  assert.ok(w.unclear("no-ability:ab3").length);
 });
 
 test("WM-11: the clicked card or the message config's originating card decides Cleave damage", () => {

@@ -1,11 +1,12 @@
 // Card buttons act once per click while their action runs (WM-12); claims reuse one key per combat and line
 // approvals go out in one write (WM-9).
-import test from "node:test";
+import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { setupWorld, MOD } from "./helpers/world.mjs";
+import { setupWorld, fastTime, MOD } from "./helpers/world.mjs";
 
 const w = setupWorld();
 const { ogre, combat, attackMsg, target, messages } = w;
+beforeEach(t => fastTime(t)); // the engine's 400 ms claim wait runs on fake time
 const E = await import("../scripts/engine/engine.mjs");
 
 // Just enough DOM for the card: elements, append, a class query, a click listener and the disabled state.

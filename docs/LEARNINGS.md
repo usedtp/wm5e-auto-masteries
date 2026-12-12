@@ -5,11 +5,11 @@ One line each: what happens, what to do, date, how checked. Shared usedtp facts 
 ## CI and tests
 - CI is the shared usedtp workflow, pinned by SHA in .github/workflows/check.yml (both the `uses` SHA and `ci-ref`); the required status check is named "check / check". `npm install` once before `npm test`. (2026-12-11)
 - `npm test` runs every tests/*.test.mjs with `node --test`, each file in its own process, so a new test file needs no package.json edit and one failing file no longer hides the rest. (2026-12-11)
-- Engine tests use tests/helpers/world.mjs: the shared kit plus actors, effects, chat cards, one combat, fromUuid and dice. Queries go through the kit, so a handler sees the real sending user. Write new engine tests on it, not on a copied mock. (2026-12-11)
-- The older test files (weapons, caps, logging, report, auto-trigger, push, table-rules) still carry their own small mocks; move one onto the kit only when an item changes it. (2026-12-11)
-- The kit's logger stub has no `unclear()`; world.mjs adds it and records it as level "unclear" with the key in `msg`. (2026-12-11)
-- engine.test.mjs takes about 6 s, nearly all of it `claim()` sleeping 400 ms per mastery event (WM-9). (2026-12-11, timed per file)
-- tests/helpers/world.mjs installs the real `UsedtpLogger.gm` from the pinned usedtp-logger (imported by path, since the package exports only the kit). A test that switches `game.user` to "p1" and calls `askGM` reaches the GM handler with p1 as the sender, as in Foundry. (2026-12-11)
+- Every test file is node:test on the shared kit v2 (usedtp-logger pinned at bd31fd3). Engine tests: tests/helpers/world.mjs (kit plus actors, effects, chat cards, one combat, fromUuid, dice). Whole-module tests (hooks, weapons, caps, logging, settings, report bar): tests/helpers/module.mjs, which loads scripts/main.mjs once per file. No test file mocks game, ui, Hooks, foundry or CONFIG. (2026-12-11)
+- KIT-GAPs in tests/helpers/module.mjs: game.settings.settings and onChange on set, User isSelf and isActiveGM, ChatMessage.getWhisperRecipients, game.packs, CONFIG.DND5E, Actor and Item _source/updateSource/itemTypes/classes/identifier/advancement, DialogV2.prompt, a minimal DOM element. In world.mjs: dnd5e cards, toggleStatusEffect, rollSavingThrow, DamageRoll. (2026-12-11)
+- The engine's 400 ms claim wait runs on fake time: `setupWorld({ t })` or `fastTime(t)` mocks setTimeout and ticks 100 ms per event-loop turn. engine.test.mjs went from 6.5 s to 0.25 s; `npm run check` runs in about 2 s. The 60 s prompt timeout needs 600 turns, so it never fires by accident. (2026-12-11, timed)
+- The kit logger records `unclear(key, msg, data)` as `{ level: "warn", key, category: "unclear-auto" }` and drops a repeated key for the whole process; use `env.unclear(prefix)`. The guard logs "<label> failed" and shows an error notice. (2026-12-11)
+- main.mjs registers `ready` with Hooks.once, and the kit runs a once-hook only once, so a test cannot re-run ready. Test the auto-trigger through the setting's onChange (`game.settings.set(MOD, "autoTrigger", ...)`). The old mock re-ran ready, which real Foundry never does. (2026-12-11)
 
 ## GM requests and Reject (2.11.0)
 - Player to GM: `askGM(name, data)` in engine/queries.mjs over `UsedtpLogger.gm` (logger 1.8.0+). Each request in `GM_REQUESTS` has a validate that checks the sender owns what the data names and rejects unknown keys. Never put ids the GM will delete, move or flag into a request; let the GM find them (Nick: cards with extra "nick", fromId this card and author the sender). (2026-12-11)
@@ -35,7 +35,7 @@ One line each: what happens, what to do, date, how checked. Shared usedtp facts 
 - The macros call the module api (masteryCap, levelUpPicks, cleaveCheck) instead of copying its rules, so they cannot drift.
 
 ## Logger 1.9.0 and small fixes (2.14.0)
-- scripts/diag.mjs must be the logger's templates/diag.mjs with only MODULE_ID and TITLE changed (CI checks it from logger minimum 1.9.0). It reaches the logger through globalThis.UsedtpLogger.forModule, so older test files that mock `game.modules.get("usedtp-logger").api.register` also set `globalThis.UsedtpLogger = { forModule }` before importing.
+- scripts/diag.mjs must be the logger's templates/diag.mjs with only MODULE_ID and TITLE changed (CI checks it from logger minimum 1.9.0). It reaches the logger through globalThis.UsedtpLogger.forModule, which the kit installs.
 - log().report() outcomes: "logged", "sent", "queued" mean kept; "rejected" and the fallback's "not-saved" mean not kept. Map anything else to "not saved", never to "queued".
 - Card buttons lock by a key (message, line, action) in an in-memory set, because a chat card is redrawn with fresh buttons while an action runs.
 - Not done from WM-9: skipping the 400 ms claim when only one GM browser is open. Foundry gives a browser no count of another browser logged in as the same user, so the claim stays. The 200-message scan at a turn change is in memory only; only its writes were batched.
