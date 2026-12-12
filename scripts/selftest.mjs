@@ -1,4 +1,4 @@
-import { rejectLine, runLineAction, nickAvailable, nickAttack, conditionsModuleActive, forcePhbRules } from "./engine/engine.mjs";
+import { rejectLine, runLineAction, nickAvailable, nickAttack, conditionsModuleActive, forcePhbRules, knownMastery } from "./engine/engine.mjs";
 import { reportContext } from "./report.mjs";
 import { fixtureData, saveFixture } from "./fixtures.mjs";
 
@@ -86,6 +86,11 @@ async function phbSuite(t) {
     t.equal(sapCard.system.mastery, "sap", "dnd5e recorded the Sap mastery");
     await t.waitFor(() => effect(goblin, "sap"), { message: "Sap effect" });
     await t.waitFor(() => line(sapCard, "sap")?.status === "applied", { message: "Sap line" });
+  });
+
+  await t.step("Mastery hint: reads the same known mastery dnd5e recorded on the attack", async () => {
+    t.equal(knownMastery(fighter, fighter.items.getName("Mace")), sapCard?.system?.mastery ?? "sap", "Mace: the mastery dnd5e put on the card");
+    t.equal(knownMastery(goblin, goblin.items.getName("Club")), null, "PHB: the goblin's Club gives no mastery");
   });
 
   await t.step("Fixtures: real actor, weapon, spell, token, attack card and roll saved for the Node tests", async () => {

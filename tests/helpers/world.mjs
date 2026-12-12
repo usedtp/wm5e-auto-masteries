@@ -181,11 +181,44 @@ export function setupWorld(o = {}) {
     return { scene, tok: tid => scene.tokens.get(tid) };
   }
 
+  /**
+   * Equipped weapons on an actor, for the mastery hint. Each spec: { name, mastery, base, known = true, light, ranged,
+   * reach, equipped = true }. A known base goes into system.traits.weaponProf.mastery.value, as dnd5e keeps it.
+   */
+  function arm(actor, specs) {
+    const known = new Set(actor.system.traits?.weaponProf?.mastery?.value ?? []);
+    actor.items = specs.map((w, i) => {
+      if (w.known !== false && w.base) known.add(w.base);
+      const props = new Set([w.light && "lgt", w.reach && "rch"].filter(Boolean));
+      return { id: `w${i}`, type: "weapon", name: w.name, parent: actor, uuid: `${actor.uuid}.Item.w${i}`,
+        system: { mastery: w.mastery, type: { baseItem: w.base }, equipped: w.equipped !== false, properties: props,
+          activities: [{ type: "attack", uuid: `${actor.uuid}.Item.w${i}.Activity.a`, attack: { type: { value: w.ranged ? "ranged" : "melee" } } }] } };
+    });
+    actor.system.traits = { ...actor.system.traits, weaponProf: { mastery: { value: known } } };
+    return actor.items;
+  }
+
+  /**
+   * KIT-GAP: canvas tokens and a measured square grid (5 ft squares, Chebyshev distance), for the mastery hint.
+   * tokens: { id: [col, row, actor, disposition] }. controlled: the ids this browser controls (canvas.tokens.controlled).
+   */
+  function hintScene({ tokens, controlled = [] }) {
+    const grid = { size: 100, getOffset: p => ({ i: Math.floor(p.y / 100), j: Math.floor(p.x / 100) }), getCenterPoint: o => ({ x: o.j * 100 + 50, y: o.i * 100 + 50 }),
+      measurePath: ([a, b]) => ({ distance: 5 * Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) / 100 }) };
+    const scene = { id: "hs", grid, tokens: null };
+    const list = Object.entries(tokens).map(([tid, [col, row, actor, disposition = -1]]) => ({
+      id: tid, uuid: `Scene.hs.Token.${tid}`, name: actor.name, x: col * 100, y: row * 100, width: 1, height: 1,
+      actor, actorId: actor.id, disposition, hidden: false, parent: scene }));
+    scene.tokens = Object.assign(list, { get: tid => list.find(t => t.id === tid) });
+    globalThis.canvas = { scene, tokens: { controlled: controlled.map(tid => ({ document: scene.tokens.get(tid) })) } };
+    return { scene, tok: tid => scene.tokens.get(tid) };
+  }
+
   const fx = (actor, mastery) => actor.effects.find(e => e.flags[MOD]?.mastery === mastery);
   const mods = { wm5e: game.modules.get("wm5e"), ac5e: game.modules.get("automated-conditions-5e"), hub: game.modules.get("table-rules") };
 
   return Object.assign(env, {
-    attacker, goblin, ogre, combat, messages, docs, settings, mods, dialog, pushScene,
+    attacker, goblin, ogre, combat, messages, docs, settings, mods, dialog, pushScene, arm, hintScene,
     logs: env.logged, Actor, Message, Effect, weapon, target, attackMsg, damageMsg, fx,
     setSave: v => { saveTotal = v; },
     at: level => env.logged.filter(e => e.level === level),

@@ -16,6 +16,7 @@ Hooks.once("init", () => {
   registerAutoTriggerSetting();
   registerReportSetting();
   engine.registerEngineSettings();
+  engine.registerHintSetting();
   engine.registerGMRequests();
   (CONFIG.queries ??= {})[engine.QUERY_EXTRA] = (data, context) => log().guard("extra attack", () => engine.onExtraAttackQuery(data, context), { extra: data?.extra });
 });
@@ -70,6 +71,11 @@ Hooks.on("dnd5e.rollAttackV2", (rolls, data) => log().guard("mastery after attac
 Hooks.on("dnd5e.applyDamage", (actor, amount, options) => {
   if (!(amount > 0) || !options?.origin?.id || !engine.engineActive()) return;
   return log().guard("mastery on damage", () => engine.askGM("damage", { messageId: options.origin.id, targetUuid: actor.uuid }), { messageId: options.origin.id, target: actor.name });
+});
+// Advice only: a note on which weapon mastery fits the creature this user just targeted.
+Hooks.on("targetToken", (user, token, targeted) => {
+  if (user !== game.user || !targeted) return;
+  return log().guard("mastery hint", () => engine.onTargetToken(user, token, targeted), { target: token?.name ?? null });
 });
 Hooks.on("combatTurnChange", (combat, prior, current) => log().guard("mastery turn change", () => engine.onTurnChange(combat, prior, current), { combatId: combat?.id }));
 Hooks.on("deleteCombat", combat => log().guard("mastery combat end", () => engine.onCombatEnd(combat), { combatId: combat?.id }));

@@ -101,3 +101,52 @@ export function lineText(mastery, data = {}) {
     default: return `${mastery}: applied.`;
   }
 }
+
+/* ---------- Mastery hint (advice before an attack; changes nothing) ---------- */
+
+/** Push moves a creature that is Large or smaller (dnd5e size keys). */
+const PUSHABLE = new Set(["tiny", "sm", "med", "lg"]);
+
+const NAMES = { sap: "Sap", vex: "Vex", slow: "Slow", topple: "Topple", push: "Push", graze: "Graze", cleave: "Cleave", nick: "Nick" };
+
+/**
+ * How well one mastery fits this target right now, by the 2024 PHB mastery text.
+ * @param {string} mastery
+ * @param {{prone?:boolean, size?:string, sapped?:boolean, slowed?:boolean, melee?:boolean, cleaveTarget?:boolean,
+ *          cleaveUsed?:boolean, nickWeapon?:boolean, nickUsed?:boolean}} s
+ * @returns {{fit:"good"|"ok"|"no", why:string}}
+ */
+export function masteryFit(mastery, s = {}) {
+  const r = (fit, why) => ({ fit, why });
+  switch (mastery) {
+    case "sap": return s.sapped ? r("no", "it already has Sap") : r("good", "Disadvantage on its next attack roll");
+    case "topple": return s.prone ? r("no", "it is already Prone") : r("good", "Constitution save or it falls Prone");
+    case "slow": return s.slowed ? r("no", "Slow does not stack") : r("ok", "its Speed drops 10 ft");
+    case "vex": return r("ok", "Advantage on your next attack against it once you deal damage");
+    case "push": return s.size && !PUSHABLE.has(s.size) ? r("no", "too large to push") : r("ok", "push it 10 ft away");
+    case "graze": return r("ok", "damage even if you miss");
+    case "cleave":
+      if (s.melee === false) return r("no", "Cleave needs a melee attack");
+      if (s.cleaveUsed) return r("no", "Cleave already used this turn");
+      return s.cleaveTarget ? r("good", "another enemy next to it is in reach, so you get a second attack") : r("no", "no second enemy in reach");
+    case "nick":
+      if (s.nickUsed) return r("no", "Nick already used this turn");
+      return s.nickWeapon ? r("good", "an extra attack with your other Light weapon") : r("no", "no second Light weapon");
+    default: return r("no", "");
+  }
+}
+
+/**
+ * The hint text for one target: up to 3 masteries that fit, best first. Null when nothing fits.
+ * @param {{weapon:string, mastery:string}[]} options  one per weapon (per-weapon facts such as cleaveTarget ride along)
+ * @param {object} s  the target's state (see masteryFit) plus target (its name) and vexReady
+ */
+export function masteryHint(options, s = {}) {
+  const rank = { good: 0, ok: 1 };
+  const fits = options.map(o => ({ ...o, ...masteryFit(o.mastery, { ...s, ...o }) })).filter(o => o.fit !== "no");
+  fits.sort((a, b) => rank[a.fit] - rank[b.fit]);
+  const parts = fits.slice(0, 3).map(o => `${NAMES[o.mastery] ?? o.mastery} (${o.weapon}): ${o.why}.`);
+  if (s.vexReady) parts.unshift(`Vex: you have Advantage on this attack.`);
+  if (!parts.length) return null;
+  return [`Weapon mastery against ${s.target ?? "this target"}:`, ...parts].join(" ");
+}

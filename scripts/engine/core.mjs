@@ -84,6 +84,25 @@ export function masteryFor(message) {
   });
 }
 
+/**
+ * The mastery this actor would use with this weapon, before any attack is made. Characters: the weapon's mastery when
+ * the character knows its base weapon (dnd5e's own test: system.traits.weaponProf.mastery.value). NPCs: house rule only.
+ */
+export function knownMastery(actor, item) {
+  if (item?.type !== "weapon" || !actor) return null;
+  const known = actor.system?.traits?.weaponProf?.mastery?.value;
+  const base = item.system?.type?.baseItem;
+  const knows = !!base && !!known && (known.has?.(base) ?? [...known].includes(base));
+  return eligibleMastery({
+    actorType: actor.type,
+    messageMastery: knows ? item.system?.mastery : null,
+    itemMastery: item.system?.mastery,
+    homebrew: homebrewOn(),
+    npcMode: setting("npcMasteries", "off"),
+    npcHasFeature: npcHasFeature(actor)
+  });
+}
+
 /** The attack a damage card belongs to: the latest attack from the same use, made before the damage. */
 export function findAttack(damageMessage) {
   if (!damageMessage) return null;

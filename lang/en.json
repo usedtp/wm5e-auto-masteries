@@ -81,5 +81,7 @@
   "WM5EAM.hub.npcMasteries.label": "NPCs use weapon masteries",
   "WM5EAM.hub.npcMasteries.hint": "Lets NPCs with a Weapon Mastery feature, or all NPCs, use masteries.",
   "WM5EAM.hub.npcMasteries.phb": "PHB: only characters with a feature such as Weapon Mastery use masteries.",
-  "WM5EAM.cleave.unknown": "Unknown creature"
+  "WM5EAM.cleave.unknown": "Unknown creature",
+  "WM5EAM.masteryHint.name": "Mastery hint before an attack",
+  "WM5EAM.masteryHint.hint": "When you target one creature on your turn, a note says which of your equipped weapons' masteries fits it (for example Topple on a creature that is not Prone, Cleave when a second enemy is in reach). Advice only; it changes nothing. Each player sets this for their own browser."
 }

@@ -2,7 +2,7 @@
   "id": "wm5e-auto-masteries",
   "title": "WM5E Auto Masteries",
   "description": "2024 PHB weapon masteries for dnd5e. Applies all 8 masteries on attack cards with GM Approve and Reject, sets each weapon's mastery and base item, links the mastery rule, and enforces PHB mastery limits. Does not need Automated Masteries 5e.",
-  "version": "2.15.0",
+  "version": "2.16.0",
   "authors": [
     {
       "name": "Mick Kitor"
@@ -10,7 +10,7 @@
   ],
   "url": "https://github.com/usedtp/wm5e-auto-masteries",
   "manifest": "https://github.com/usedtp/wm5e-auto-masteries/releases/latest/download/module.json",
-  "download": "https://github.com/usedtp/wm5e-auto-masteries/releases/download/2.15.0/module.zip",
+  "download": "https://github.com/usedtp/wm5e-auto-masteries/releases/download/2.16.0/module.zip",
   "bugs": "https://github.com/usedtp/wm5e-auto-masteries/issues",
   "readme": "https://github.com/usedtp/wm5e-auto-masteries#readme",
   "changelog": "https://github.com/usedtp/wm5e-auto-masteries/blob/main/CHANGELOG.md",
