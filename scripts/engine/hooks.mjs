@@ -1,9 +1,9 @@
 // dnd5e and combat hooks: new attack cards, landed damage, Advantage and Disadvantage, turn and combat changes.
 import { log } from "../diag.mjs";
 import { flag } from "../shared.mjs";
-import { TIMING, BUILT, attackOutcome, sourceExpires } from "./rules.mjs";
-import { claim, engineActive, turnStamp, masteryFor, findAttack, singleTarget, sameTarget } from "./core.mjs";
-import { expireSources, approveLines, combatActors } from "./store.mjs";
+import { TIMING, BUILT, attackOutcome, sourceExpires, outsideExpired } from "./rules.mjs";
+import { claim, engineActive, applyStamp, masteryFor, findAttack, singleTarget, sameTarget } from "./core.mjs";
+import { expireSources, approveLines, combatActors, outsideLines, outsideHolders } from "./store.mjs";
 import { hasLine } from "./lines.mjs";
 import { askGM } from "./queries.mjs";
 import { applyMastery } from "./masteries/index.mjs";
@@ -15,8 +15,8 @@ async function attackContext(attackMessage) {
   if (!mastery || !BUILT.has(mastery)) return null;
   const item = attackMessage.getAssociatedItem();
   const attacker = attackMessage.getAssociatedActor?.() ?? item.parent;
-  const stamp = turnStamp(attacker);
-  if (!stamp) return null; // masteries run in combat only
+  const stamp = applyStamp(attacker); // in a started combat or not (an ambush before initiative still counts)
+  if (!stamp) return null;
   const target = singleTarget(attackMessage);
   if (!target) {
     if ((attackMessage.system?.targets ?? []).length > 1) log().unclear(`multi-target:${attackMessage.id}`, "Attack has more than one target, so no weapon mastery was applied.", { messageId: attackMessage.id, mastery });
@@ -96,13 +96,16 @@ export async function onRolledAttack(rolls, { subject } = {}) {
 /** combatTurnChange on the active GM. */
 export async function onTurnChange(combat, prior, current) {
   if (!engineActive() || !game.user?.isActiveGM || !combat) return;
+  const actorOf = id => (combat.combatants?.get?.(id) ?? [...(combat.combatants ?? [])].find(c => c.id === id))?.actor?.uuid ?? null;
   const events = [];
-  if (prior?.combatantId) events.push({ kind: "end", combatId: combat.id, round: prior.round, turn: prior.turn, combatantId: prior.combatantId });
-  if (current?.combatantId) events.push({ kind: "start", combatId: combat.id, round: current.round, turn: current.turn, combatantId: current.combatantId });
+  if (prior?.combatantId) events.push({ kind: "end", combatId: combat.id, round: prior.round, turn: prior.turn, combatantId: prior.combatantId, actorUuid: actorOf(prior.combatantId) });
+  if (current?.combatantId) events.push({ kind: "start", combatId: combat.id, round: current.round, turn: current.turn, combatantId: current.combatantId, actorUuid: actorOf(current.combatantId) });
   if (!events.length) return;
   if (!(await claim(combat, "turn", `${current?.round ?? 0}-${current?.turn ?? 0}`))) return;
 
-  await expireSources(combatActors(combat), s => events.some(ev => sourceExpires(s, ev)));
+  // Masteries applied before the combat started (outside it) may sit on creatures that are not in it.
+  const holders = new Map([...combatActors(combat), ...await outsideHolders()].map(a => [a.uuid, a]));
+  await expireSources([...holders.values()], s => events.some(ev => sourceExpires(s, ev)));
   const start = events.find(e => e.kind === "start");
   if (start) await approveLines(l => sourceExpires({ edge: "start", applied: l.applied }, start));
 }
@@ -123,4 +126,18 @@ export async function onCombatantRemoved(combatant) {
   const byThem = s => s?.applied?.combatantId === combatant.id && (!combat || s.applied.combatId === combat.id);
   await expireSources([...combatActors(combat), combatant.actor].filter(Boolean), byThem);
   await approveLines(byThem);
+}
+
+/**
+ * updateWorldTime on the active GM: masteries applied outside combat end once the game clock is a round (6 seconds)
+ * past the attack, when no combat turn of the attacker ended them first. Open lines from those attacks are approved.
+ */
+export async function onWorldTime(worldTime) {
+  if (!engineActive() || !game.user?.isActiveGM) return;
+  const due = outsideLines().filter(({ line }) => outsideExpired(line.applied, worldTime));
+  if (!due.length) return;
+  if (!(await claim(due.at(-1).message, "clock", String(worldTime)))) return;
+  const expired = s => outsideExpired(s?.applied, worldTime);
+  await expireSources(await outsideHolders(), expired);
+  await approveLines(l => expired(l));
 }

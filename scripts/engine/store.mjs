@@ -65,3 +65,25 @@ export async function approveLines(pred) {
 }
 
 export const combatActors = combat => [...new Map([...(combat?.combatants ?? [])].filter(c => c.actor).map(c => [c.actor.uuid, c.actor])).values()];
+
+/** Open lines on recent attack cards from masteries applied outside combat: [{ message, line }]. */
+export function outsideLines() {
+  const out = [];
+  for (const message of game.messages.contents.slice(-RECENT)) {
+    for (const line of flag(message, "lines") ?? []) {
+      if (line.status === "applied" && line.applied && !line.applied.combatId) out.push({ message, line });
+    }
+  }
+  return out;
+}
+
+/** The actors holding mastery effects from outside-combat attacks (found through the lines' effects). */
+export async function outsideHolders() {
+  const holders = new Map();
+  for (const { line } of outsideLines()) {
+    if (!line.effectUuid) continue;
+    const actor = (await fromUuid(line.effectUuid))?.parent;
+    if (actor?.uuid) holders.set(actor.uuid, actor);
+  }
+  return [...holders.values()];
+}

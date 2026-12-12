@@ -68,12 +68,8 @@ test("Sap (PHB): the sapped creature's next attack has Disadvantage, and that at
   assert.ok(!fx(goblin, "sap"));
 });
 
-test("no mastery outside combat, and none while Automated Masteries 5e is active", async t => {
-  const { goblin, combat, mods, attackMsg, fx } = setup(t);
-  combat.started = false;
-  await E.onAttackCreated(attackMsg("sap", 18));
-  assert.ok(!fx(goblin, "sap"), "outside combat");
-  combat.started = true;
+test("no mastery while Automated Masteries 5e is active (outside combat: tests/outside-combat.test.mjs)", async t => {
+  const { goblin, mods, attackMsg, fx } = setup(t);
   mods.wm5e.active = true;
   await E.onAttackCreated(attackMsg("sap", 18));
   assert.ok(!fx(goblin, "sap"), "engine idle while Automated Masteries 5e is active");

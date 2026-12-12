@@ -2,7 +2,7 @@
 // Advice only: it reads the scene and the actors and changes nothing.
 import { MOD, flag, setting } from "../shared.mjs";
 import { BUILT, masteryHint, turnKey } from "./rules.mjs";
-import { engineActive, turnStamp, knownMastery } from "./core.mjs";
+import { engineActive, turnStamp, applyStamp, knownMastery } from "./core.mjs";
 import { cleaveCheck } from "./masteries/cleave.mjs";
 import { nickWeapons } from "./masteries/nick.mjs";
 
@@ -44,7 +44,7 @@ export function hintFor(user, targetDoc) {
   if (tok && tok.disposition === targetDoc.disposition && tok.disposition !== 0) return null; // same side
   const stamp = turnStamp(actor);
   if (stamp && game.combats?.get?.(stamp.combatId)?.combatant?.actor?.uuid !== actor.uuid) return null; // not your turn
-  const key = turnKey(stamp);
+  const key = turnKey(applyStamp(actor));
   const weapons = list(actor.items).filter(i => i.type === "weapon" && i.system?.equipped && i.system?.activities?.find?.(a => a.type === "attack"));
   const options = [];
   for (const item of weapons) {

@@ -37,7 +37,7 @@ await game.modules.get("wm5e-auto-masteries").api.sweep()
 Applies weapon masteries exactly as the 2024 Player's Handbook describes. Full rules: `SPEC-masteries.md`.
 
 - **Turn off Automated Masteries 5e** (Manage Modules). While it is active, this automation stays idle and the GM sees a notice.
-- **Combat only.** Masteries apply only while the attacker is in a started combat. The PHB has no such limit; it is a Foundry rule here.
+- **In combat or out of it.** Masteries apply whether or not a combat has started, as the PHB says, so an ambush before initiative still counts. An effect from an attack outside combat (Sap, Slow, Vex) ends at the attacker's first turn in a combat, at the start or end as the mastery says, or once the game clock moves a round (6 seconds), whichever comes first. Its card line counts as approved then too. Outside combat, Cleave and Nick are once per 6 seconds of game clock.
 - **Characters only.** dnd5e records a mastery on the attack only when the character knows it. NPCs use masteries only under the house rule.
 - **One target per attack.** Attacks with several targets get no mastery and are logged as unclear.
 - **Result lines.** Each mastery adds a line to the attack card. The GM sees Approve and Reject. Reject reverses it. At the start of the attacker's next turn, open lines count as approved.
