@@ -28,7 +28,7 @@ function unsetPath(obj, key) {
  * The GM requests are usedtp Logger's real ones (UsedtpLogger.gm); a request from a player reaches the GM's
  * handler through the kit's env.query with that player as the sender.
  * @returns the kit env plus: attacker, goblin, ogre, combat, messages, docs, settings, mods, logs,
- *          Actor, Message, attackMsg, damageMsg, fx, setSave
+ *          Actor, Message, attackMsg, damageMsg, fx, setSave, pushScene, dialog
  */
 export function setupWorld(o = {}) {
   const env = installWorld({
@@ -145,11 +145,47 @@ export function setupWorld(o = {}) {
     messages.push(d);
     return d;
   }
+  // KIT-GAP: DialogV2.query (a question in another user's browser) and DialogV2.wait. Each call is recorded in
+  // dialog.asked; the answer is the next entry of dialog.answers (an Error rejects; "never" never answers).
+  const dialog = { asked: [], answers: [] };
+  const answer = (user, config) => {
+    dialog.asked.push({ user, config });
+    const a = dialog.answers.shift();
+    if (a instanceof Error) return Promise.reject(a);
+    return a === "never" ? new Promise(() => {}) : Promise.resolve(a ?? null);
+  };
+  foundry.applications ??= {};
+  foundry.applications.api = { ...foundry.applications.api, DialogV2: { query: async (user, type, config) => answer(user, config), wait: async config => answer(null, config) } };
+
+  /**
+   * KIT-GAP: a square-grid scene on the canvas, for Push. Grid 100 px = 5 ft, scene 1000 x 1000 px.
+   * tokens: { id: [col, row, actor, size in squares (1)] }; walls: [[x1, y1, x2, y2]] in pixels block movement
+   * across them. Returns { scene, tok(id) }. Token updates land in env.updates as { uuid, changes }.
+   */
+  function pushScene({ tokens, walls = [], id: sid = "s1", viewed = true }) {
+    const scene = { id: sid, tokens: null };
+    const list = Object.entries(tokens).map(([tid, [col, row, actor, size = 1]]) => {
+      const tok = { id: tid, uuid: `Scene.${sid}.Token.${tid}`, name: actor.name, x: col * 100, y: row * 100, width: size, height: size, actor, parent: scene,
+        async update(changes) { Object.assign(this, changes); env.updates.push({ uuid: this.uuid, changes }); return this; } };
+      docs.set(tok.uuid, tok);
+      return tok;
+    });
+    scene.tokens = Object.assign(list, { get: tid => list.find(t => t.id === tid) });
+    const crosses = (a, b, [x1, y1, x2, y2]) => {
+      const d = (p, q, r) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+      const w1 = { x: x1, y: y1 }, w2 = { x: x2, y: y2 };
+      return d(a, b, w1) * d(a, b, w2) < 0 && d(w1, w2, a) * d(w1, w2, b) < 0;
+    };
+    CONFIG.Canvas = { polygonBackends: { move: { testCollision: (from, to) => walls.some(w => crosses(from, to, w)) } } };
+    globalThis.canvas = { scene: viewed ? scene : { id: "other" }, grid: { size: 100, type: 1, distance: 5 }, dimensions: { sceneRect: { x: 0, y: 0, width: 1000, height: 1000 } } };
+    return { scene, tok: tid => scene.tokens.get(tid) };
+  }
+
   const fx = (actor, mastery) => actor.effects.find(e => e.flags[MOD]?.mastery === mastery);
   const mods = { wm5e: game.modules.get("wm5e"), ac5e: game.modules.get("automated-conditions-5e"), hub: game.modules.get("table-rules") };
 
   return Object.assign(env, {
-    attacker, goblin, ogre, combat, messages, docs, settings, mods,
+    attacker, goblin, ogre, combat, messages, docs, settings, mods, dialog, pushScene,
     logs: env.logged, Actor, Message, Effect, weapon, target, attackMsg, damageMsg, fx,
     setSave: v => { saveTotal = v; },
     at: level => env.logged.filter(e => e.level === level),
