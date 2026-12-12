@@ -47,6 +47,7 @@ export function hintFor(user, targetDoc) {
   const key = turnKey(applyStamp(actor));
   const weapons = list(actor.items).filter(i => i.type === "weapon" && i.system?.equipped && i.system?.activities?.find?.(a => a.type === "attack"));
   const options = [];
+  const extras = [];
   for (const item of weapons) {
     const mastery = knownMastery(actor, item);
     if (!mastery || !BUILT.has(mastery)) continue;
@@ -57,7 +58,10 @@ export function hintFor(user, targetDoc) {
     }
     if (mastery === "nick") o.nickWeapon = nickWeapons(actor, item).length > 0;
     options.push(o);
+    for (const extra of tacticalMasteries(actor, item, mastery)) extras.push({ weapon: `${item.name}, Tactical Master`, mastery: extra, melee });
   }
+  // A Tactical Master swap is listed only when no weapon already has that mastery of its own.
+  for (const o of extras) if (!options.some(x => x.mastery === o.mastery)) options.push(o);
   if (!options.length) return null;
   const has = m => list(target.effects).some(e => flag(e, "mastery") === m);
   return masteryHint(options, {
@@ -70,6 +74,18 @@ export function hintFor(user, targetDoc) {
     cleaveUsed: !!key && actor.getFlag?.(MOD, "cleaveTurn") === key,
     nickUsed: !!key && actor.getFlag?.(MOD, "nickTurn") === key
   });
+}
+
+/**
+ * Fighter level 9 Tactical Master (2024 PHB): with a weapon whose mastery you know, you can use Push, Sap or Slow
+ * for that attack instead. dnd5e keeps the masteries a feature adds in system.traits.weaponProf.mastery.bonus and
+ * offers them in the attack dialog beside the weapon's own; the hint reads the same set, so it offers only what the
+ * dialog does. Characters only; an empty or missing set gives nothing.
+ */
+export function tacticalMasteries(actor, item, own) {
+  if (actor?.type !== "character" || !own) return [];
+  const bonus = actor.system?.traits?.weaponProf?.mastery?.bonus;
+  return [...(bonus ?? [])].filter(m => m !== own && BUILT.has(m));
 }
 
 /** targetToken hook (this browser's user only): show the hint as a notice; the same hint for the same target shows once a minute. */

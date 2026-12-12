@@ -3,6 +3,11 @@
 All notable changes to WM5E Auto Masteries. Versions follow [Semantic Versioning](https://semver.org):
 MAJOR for breaking changes, MINOR for new features, PATCH for fixes.
 
+## [2.17.1] - 2026-12-12
+### Fixed
+- Mastery hint for a Fighter of level 9 or higher: it now also lists the Push, Sap or Slow that Tactical Master lets them use instead of a weapon's own mastery, read from the same dnd5e data as the attack dialog. Before, it showed only each weapon's own mastery. A swap is left out when another weapon already has that mastery.
+- Checked every rule that changes with level for levels 1 to 20: mastery counts per class, Topple's DC (uses the attacker's current Proficiency Bonus), and an attack that uses a Tactical Master mastery. Only the hint needed a fix.
+
 ## [2.17.0] - 2026-12-12
 ### Changed
 - Weapon masteries work outside a started combat, as the 2024 PHB has no combat-only limit. An ambush before initiative applies its mastery. Sap, Slow and Vex from such an attack end at the attacker's first turn in a combat (start or end, as the mastery says), or once the game clock moves 6 seconds (one round), whichever comes first; their card lines count as approved then. Outside combat, Cleave and Nick are once per 6 seconds of game clock, and Nick needs no turn order.

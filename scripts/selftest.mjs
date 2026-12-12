@@ -1,6 +1,7 @@
 import { rejectLine, runLineAction, nickAvailable, nickAttack, conditionsModuleActive, forcePhbRules, knownMastery } from "./engine/engine.mjs";
 import { reportContext } from "./report.mjs";
 import { fixtureData, saveFixture } from "./fixtures.mjs";
+import { tacticalMasteries } from "./engine/hint.mjs";
 
 /*
  * Live self-test for the PHB mastery engine, run by usedtp Logger once per new version (see its README).
@@ -91,6 +92,14 @@ async function phbSuite(t) {
   await t.step("Mastery hint: reads the same known mastery dnd5e recorded on the attack", async () => {
     t.equal(knownMastery(fighter, fighter.items.getName("Mace")), sapCard?.system?.mastery ?? "sap", "Mace: the mastery dnd5e put on the card");
     t.equal(knownMastery(goblin, goblin.items.getName("Club")), null, "PHB: the goblin's Club gives no mastery");
+  });
+
+  await t.step("Tactical Master: dnd5e keeps bonus masteries where the hint reads them, and offers them on the weapon", async () => {
+    await fighter.update({ "system.traits.weaponProf.mastery.bonus": ["slow"] });
+    const mace = fighter.items.getName("Mace");
+    t.equal(tacticalMasteries(fighter, mace, knownMastery(fighter, mace)).join(), "slow", "the hint reads system.traits.weaponProf.mastery.bonus");
+    t.ok(mace.system.masteryOptions?.some?.(o => o.value === "slow"), "dnd5e's attack dialog offers Slow on the Mace");
+    await fighter.update({ "system.traits.weaponProf.mastery.bonus": [] });
   });
 
   await t.step("Fixtures: real actor, weapon, spell, token, attack card and roll saved for the Node tests", async () => {

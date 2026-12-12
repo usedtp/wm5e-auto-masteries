@@ -85,3 +85,11 @@ test("sweep never touches known masteries", async () => {
   await api.sweep();
   assert.equal(JSON.stringify(fighter.system.traits), before);
 });
+
+test("caps (PHB) at levels 1, 5, 11 and 20 for every class", () => {
+  const at = id => [1, 5, 11, 20].map(l => cap([cls(id, l)]));
+  assert.deepEqual(at("fighter"), [3, 4, 5, 6]);
+  assert.deepEqual(at("barbarian"), [2, 3, 4, 4]);
+  for (const id of ["paladin", "ranger", "rogue"]) assert.deepEqual(at(id), [2, 2, 2, 2], id);
+  for (const id of ["bard", "cleric", "druid", "monk", "sorcerer", "warlock", "wizard"]) assert.deepEqual(at(id), [0, 0, 0, 0], id);
+});
