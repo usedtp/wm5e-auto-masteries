@@ -3,6 +3,12 @@
 All notable changes to WM5E Auto Masteries. Versions follow [Semantic Versioning](https://semver.org):
 MAJOR for breaking changes, MINOR for new features, PATCH for fixes.
 
+## [2.15.0] - 2026-12-12
+### Added
+- The live self-test saves real Foundry and dnd5e data (the test fighter, its Mace, a Fire Bolt spell, its token, the Sap attack card and its roll) as one JSON file per Foundry and dnd5e version in Data/wm5e-auto-masteries-fixtures/. Copied into tests/fixtures/live/, it lets the Node tests check against real data shapes.
+### Changed
+- Tests run on node:test and the shared usedtp test kit v2 in about 2 seconds, with a coverage floor. Push and the player prompt are fully tested.
+
 ## [2.14.0] - 2026-12-11
 ### Fixed
 - A report that was not kept no longer tells the player it was queued. Without usedtp Logger, or when the logger rejects it, the player now sees "The report was not saved".
