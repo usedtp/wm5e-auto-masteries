@@ -49,6 +49,7 @@ All 8 masteries are built: Cleave, Graze, Nick, Push, Sap, Slow, Topple, Vex.
 - **Graze:** a miss posts a Graze damage card; apply it with the normal Apply button.
 - **Cleave:** on a melee hit, the second attack is rolled for you when the only creature in reach is hostile to the attacker. Otherwise the attacking player picks one or none, and names their token hides show as "Unknown creature". It gets its own card; roll its damage from there.
 - **Nick:** press Light attack (Nick) on the attack card during your turn. It rolls your other equipped Light weapon as part of the Attack action.
+- **Mastery hint:** when you target one creature on your turn (or outside combat), a short note lists up to 3 of your equipped weapons whose mastery fits it, best first. It skips what cannot help: Topple on a Prone creature, Push on a Huge creature, a second Sap or Slow, Cleave with no second enemy in reach, Cleave or Nick already used this turn. It also says when Vex gives you Advantage. Advice only. Each player can turn it off (Mastery hint before an attack, a per-browser setting).
 - **Push:** the attacking player picks how far (5 or 10 ft, as far as there is room) or no push. Walls, tokens and the scene edge stop it. The GM must be viewing the scene (Foundry needs the canvas to check walls).
 
 Live self-test: with usedtp Logger 1.1.2 or later, the GM's browser plays a short hidden test combat once after each update of this module and reports the result (see usedtp Logger's README). It checks the 2024 PHB rules: house rules are switched off in the GM's browser for the length of the test, without changing any setting.
@@ -90,6 +91,7 @@ await game.modules.get("wm5e-auto-masteries").api.undoRepair()            // res
 | Warn the GM about characters over their mastery limit | On |
 | Error and Unclear buttons on weapon cards | On |
 | Allow house rules (homebrew) | Off |
+| Mastery hint before an attack (per browser) | On |
 | House rule: Push, the attacker picks the direction | Off |
 | House rule: Push slides 45 degrees when blocked | Off |
 | House rule: Push always the full 10 ft | Off |

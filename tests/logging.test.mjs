@@ -132,3 +132,15 @@ test("console.* appears only in diag.mjs", () => {
   }
   assert.deepEqual(stray, []);
 });
+
+test("the mastery hint runs inside the logger's guard: a failure is logged, other users' targeting is ignored", async () => {
+  const n = env.logged.length;
+  game.user.targets = new Set(["one"]);
+  const broken = { name: "Broken", get document() { throw new Error("no token document"); } };
+  Hooks.callAll("targetToken", game.users.find(u => u !== game.user), broken, true);
+  await new Promise(r => setImmediate(r));
+  assert.ok(!since(n).some(e => e.msg?.includes("mastery hint")), "another user's targeting is not this browser's hint");
+  Hooks.callAll("targetToken", game.user, broken, true);
+  await new Promise(r => setImmediate(r));
+  assert.ok(since(n).some(e => e.level === "error" && e.msg?.includes("mastery hint")), JSON.stringify(since(n).map(e => e.msg)));
+});

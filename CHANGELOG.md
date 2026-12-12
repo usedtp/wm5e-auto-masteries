@@ -3,6 +3,10 @@
 All notable changes to WM5E Auto Masteries. Versions follow [Semantic Versioning](https://semver.org):
 MAJOR for breaking changes, MINOR for new features, PATCH for fixes.
 
+## [2.16.0] - 2026-12-12
+### Added
+- Mastery hint before an attack. When a player targets one creature on their turn, a note lists up to 3 of their equipped weapons whose mastery fits that creature, best first, and says when Vex gives them Advantage. It leaves out masteries that cannot help (Topple on a Prone creature, Push on a creature too large, a second Sap or Slow, Cleave with no second enemy in reach, Cleave or Nick already used this turn). Advice only; each player can turn it off in their own settings.
+
 ## [2.15.0] - 2026-12-12
 ### Added
 - The live self-test saves real Foundry and dnd5e data (the test fighter, its Mace, a Fire Bolt spell, its token, the Sap attack card and its roll) as one JSON file per Foundry and dnd5e version in Data/wm5e-auto-masteries-fixtures/. Copied into tests/fixtures/live/, it lets the Node tests check against real data shapes.
