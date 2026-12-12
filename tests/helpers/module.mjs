@@ -54,26 +54,15 @@ export async function loadModule(o = {}) {
     me: o.me ?? "gm",
     modules: { [MOD]: { id: MOD, active: true }, ...o.modules }
   });
-  // KIT-GAP: game.settings.settings (the registered definitions) and onChange on set, as Foundry has them.
-  const defs = new Map();
-  const { register, set } = game.settings;
-  game.settings.settings = defs;
-  game.settings.register = (m, k, def = {}) => { defs.set(`${m}.${k}`, def); register(m, k, def); };
+  // Setting definitions (game.settings.settings), isSelf, isActiveGM and getWhisperRecipients are the kit's.
+  // Writes are recorded, and onChange runs on every set, as this module's tests expect.
+  const { set } = game.settings;
   env.settingWrites = [];
-  game.settings.set = async (m, k, v) => { env.settingWrites.push({ key: `${m}.${k}`, value: v }); await set(m, k, v); await defs.get(`${m}.${k}`)?.onChange?.(v); return v; };
-  // KIT-GAP: User.isSelf and User.isActiveGM, and ChatMessage.getWhisperRecipients("GM").
-  for (const u of game.users.contents) {
-    Object.defineProperty(u, "isSelf", { get() { return game.user === this; }, configurable: true });
-    Object.defineProperty(u, "isActiveGM", { get() { return game.users.activeGM === this; }, configurable: true });
-  }
-  ChatMessage.getWhisperRecipients = () => game.users.filter(u => u.isGM);
+  game.settings.set = async (m, k, v) => { env.settingWrites.push({ key: `${m}.${k}`, value: v }); await set(m, k, v); await game.settings.settings.get(`${m}.${k}`)?.onChange?.(v); return v; };
   // KIT-GAP: compendium packs and the dnd5e config the module reads.
   game.packs = { has: p => p === "dnd5e.content24", get: () => undefined };
   CONFIG.DND5E = { weaponMasteries: MASTERIES, damageTypes: { slashing: { label: "Slashing" } } };
-  // KIT-GAP: DialogV2.prompt answers env.dialogAnswer; document.createElement makes a minimal element (El).
-  env.dialogAnswer = null;
-  foundry.applications ??= {};
-  foundry.applications.api = { ...foundry.applications.api, DialogV2: { prompt: async () => env.dialogAnswer } };
+  // DialogV2.prompt answers env.dialogAnswer (the kit's). KIT-GAP: document.createElement makes a minimal element (El).
   globalThis.document ??= { createElement: t => new El(t) };
   o.beforeInit?.(env);
 

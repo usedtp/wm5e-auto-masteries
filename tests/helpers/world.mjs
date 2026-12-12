@@ -214,8 +214,7 @@ export function setupWorld(o = {}) {
     return { scene, tok: tid => scene.tokens.get(tid) };
   }
 
-  // KIT-GAP: the game clock (game.time.worldTime), which the kit does not have.
-  game.time = { worldTime: 0 };
+  game.time.worldTime = 0; // the kit's game clock
   const clock = seconds => { game.time.worldTime = seconds; return seconds; };
 
   const fx = (actor, mastery) => actor.effects.find(e => e.flags[MOD]?.mastery === mastery);
