@@ -18,10 +18,11 @@
   "scripts/engine/settings.mjs": 100,
   "scripts/engine/store.mjs": 100,
   "scripts/engine/ui.mjs": 78,
+  "scripts/fixtures.mjs": 100,
   "scripts/legacy-wm5e.mjs": 100,
   "scripts/main.mjs": 81,
   "scripts/report.mjs": 97,
-  "scripts/selftest.mjs": 3,
+  "scripts/selftest.mjs": 4,
   "scripts/shared.mjs": 100,
   "scripts/weapons.mjs": 98
 }

@@ -1,5 +1,6 @@
 import { rejectLine, runLineAction, nickAvailable, nickAttack, conditionsModuleActive, forcePhbRules } from "./engine/engine.mjs";
 import { reportContext } from "./report.mjs";
+import { fixtureData, saveFixture } from "./fixtures.mjs";
 
 /*
  * Live self-test for the PHB mastery engine, run by usedtp Logger once per new version (see its README).
@@ -85,6 +86,15 @@ async function phbSuite(t) {
     t.equal(sapCard.system.mastery, "sap", "dnd5e recorded the Sap mastery");
     await t.waitFor(() => effect(goblin, "sap"), { message: "Sap effect" });
     await t.waitFor(() => line(sapCard, "sap")?.status === "applied", { message: "Sap line" });
+  });
+
+  await t.step("Fixtures: real actor, weapon, spell, token, attack card and roll saved for the Node tests", async () => {
+    t.ok(sapCard, "the Sap attack card exists");
+    const spell = (await game.packs.get("dnd5e.spells24")?.getDocuments({ name: "Fire Bolt" }))?.[0] ?? null;
+    const path = await saveFixture(fixtureData({
+      actor: fighter, weapon: fighter.items.getName("Mace"), spell, token: fighterTok, attackCard: sapCard, roll: sapCard.rolls[0]
+    }));
+    t.ok(path, `saved Data/${path}`);
   });
 
   await t.step("Sap: the target's next attack has Disadvantage, then Sap is gone", async () => {
