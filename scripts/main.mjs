@@ -78,6 +78,7 @@ Hooks.on("targetToken", (user, token, targeted) => {
   return log().guard("mastery hint", () => engine.onTargetToken(user, token, targeted), { target: token?.name ?? null });
 });
 Hooks.on("combatTurnChange", (combat, prior, current) => log().guard("mastery turn change", () => engine.onTurnChange(combat, prior, current), { combatId: combat?.id }));
+Hooks.on("updateWorldTime", worldTime => log().guard("mastery game clock", () => engine.onWorldTime(worldTime), { worldTime }));
 Hooks.on("deleteCombat", combat => log().guard("mastery combat end", () => engine.onCombatEnd(combat), { combatId: combat?.id }));
 Hooks.on("deleteCombatant", combatant => log().guard("mastery combatant removed", () => engine.onCombatantRemoved(combatant), { combatantId: combatant?.id }));
 

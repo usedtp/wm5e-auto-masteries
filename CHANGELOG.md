@@ -3,6 +3,10 @@
 All notable changes to WM5E Auto Masteries. Versions follow [Semantic Versioning](https://semver.org):
 MAJOR for breaking changes, MINOR for new features, PATCH for fixes.
 
+## [2.17.0] - 2026-12-12
+### Changed
+- Weapon masteries work outside a started combat, as the 2024 PHB has no combat-only limit. An ambush before initiative applies its mastery. Sap, Slow and Vex from such an attack end at the attacker's first turn in a combat (start or end, as the mastery says), or once the game clock moves 6 seconds (one round), whichever comes first; their card lines count as approved then. Outside combat, Cleave and Nick are once per 6 seconds of game clock, and Nick needs no turn order.
+
 ## [2.16.0] - 2026-12-12
 ### Added
 - Mastery hint before an attack. When a player targets one creature on their turn, a note lists up to 3 of their equipped weapons whose mastery fits that creature, best first, and says when Vex gives them Advantage. It leaves out masteries that cannot help (Topple on a Prone creature, Push on a creature too large, a second Sap or Slow, Cleave with no second enemy in reach, Cleave or Nick already used this turn). Advice only; each player can turn it off in their own settings.

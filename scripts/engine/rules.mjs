@@ -18,8 +18,18 @@ export const TIMING = Object.freeze({
 /** Masteries built so far. Others are left alone until their phase ships. */
 export const BUILT = new Set(["sap", "vex", "slow", "topple", "graze", "push", "cleave", "nick"]);
 
-/** Turn key for once-per-turn limits. */
-export const turnKey = stamp => stamp ? `${stamp.combatId}.${stamp.round}.${stamp.turn}` : null;
+/** One round is 6 seconds (2024 PHB). Outside combat, a turn is taken to last one round of the game clock. */
+export const ROUND_SECONDS = 6;
+
+/**
+ * Turn key for once-per-turn limits. Outside combat (no combatId) the turn is the 6-second slice of the game clock,
+ * so Cleave and Nick stay once per turn until the clock moves on or combat starts.
+ */
+export const turnKey = stamp => {
+  if (!stamp) return null;
+  if (!stamp.combatId) return `out.${Math.floor((Number(stamp.at) || 0) / ROUND_SECONDS)}`;
+  return `${stamp.combatId}.${stamp.round}.${stamp.turn}`;
+};
 
 /**
  * Hit or miss against one target. 2024 PHB: a natural 20 always hits, a natural 1 always misses.
@@ -51,7 +61,8 @@ export function eligibleMastery({ actorType, messageMastery, itemMastery, homebr
 
 /**
  * Turn position of an application: which combat, round, turn and combatant it happened in.
- * @typedef {{combatId:string, round:number, turn:number, combatantId:string}} TurnStamp
+ * Outside a started combat: combatId and combatantId are null, actorUuid names the attacker and at is the game time.
+ * @typedef {{combatId:string|null, round:number, turn:number, combatantId:string|null, actorUuid?:string, at?:number}} TurnStamp
  */
 
 /**
@@ -64,8 +75,19 @@ export function eligibleMastery({ actorType, messageMastery, itemMastery, homebr
 export function sourceExpires(source, event) {
   if (!source?.applied || source.edge !== event.kind) return false;
   const a = source.applied;
+  // Applied outside combat (an ambush): the attacker's next turn is their first turn in a combat.
+  if (!a.combatId) return !!a.actorUuid && a.actorUuid === event.actorUuid;
   if (a.combatId !== event.combatId || a.combatantId !== event.combatantId) return false;
   return !(a.round === event.round && a.turn === event.turn);
+}
+
+/**
+ * Applied outside combat and no combat turn came: it has expired once the game clock moved one round (6 seconds)
+ * past the attack, because the attacker's next turn would have started and ended by then.
+ */
+export function outsideExpired(applied, worldTime) {
+  if (!applied || applied.combatId) return false;
+  return (Number(worldTime) || 0) - (Number(applied.at) || 0) >= ROUND_SECONDS;
 }
 
 /** Topple save DC: 8 + the ability modifier used for the attack + Proficiency Bonus. */

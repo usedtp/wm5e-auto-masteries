@@ -214,11 +214,15 @@ export function setupWorld(o = {}) {
     return { scene, tok: tid => scene.tokens.get(tid) };
   }
 
+  // KIT-GAP: the game clock (game.time.worldTime), which the kit does not have.
+  game.time = { worldTime: 0 };
+  const clock = seconds => { game.time.worldTime = seconds; return seconds; };
+
   const fx = (actor, mastery) => actor.effects.find(e => e.flags[MOD]?.mastery === mastery);
   const mods = { wm5e: game.modules.get("wm5e"), ac5e: game.modules.get("automated-conditions-5e"), hub: game.modules.get("table-rules") };
 
   return Object.assign(env, {
-    attacker, goblin, ogre, combat, messages, docs, settings, mods, dialog, pushScene, arm, hintScene,
+    attacker, goblin, ogre, combat, messages, docs, settings, mods, dialog, pushScene, arm, hintScene, clock,
     logs: env.logged, Actor, Message, Effect, weapon, target, attackMsg, damageMsg, fx,
     setSave: v => { saveTotal = v; },
     at: level => env.logged.filter(e => e.level === level),

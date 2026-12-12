@@ -65,6 +65,17 @@ export function turnStamp(actor) {
   return null;
 }
 
+/**
+ * Stamp for a mastery applied now: the combat turn when the attacker is in a started combat, otherwise an
+ * outside-combat stamp (2024 PHB masteries have no combat-only limit: an ambush before initiative still counts).
+ */
+export function applyStamp(actor) {
+  const inCombat = turnStamp(actor);
+  if (inCombat) return { ...inCombat, actorUuid: actor.uuid };
+  if (!actor) return null;
+  return { combatId: null, round: 0, turn: 0, combatantId: null, actorUuid: actor.uuid, at: Number(game.time?.worldTime) || 0 };
+}
+
 function npcHasFeature(actor) {
   return !!actor?.items?.some(i => i.type === "feat" && /weapon master/i.test(i.name));
 }

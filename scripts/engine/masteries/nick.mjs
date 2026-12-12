@@ -1,7 +1,7 @@
 // Nick: the Light weapon's extra attack as part of the Attack action, once per turn.
 import { MOD, esc, flag } from "../../shared.mjs";
 import { lineText, turnKey } from "../rules.mjs";
-import { engineActive, turnStamp, masteryFor } from "../core.mjs";
+import { engineActive, applyStamp, masteryFor } from "../core.mjs";
 import { addLine, hasLine } from "../lines.mjs";
 import { askGM, performExtraAttack } from "../queries.mjs";
 
@@ -16,10 +16,10 @@ export function nickAvailable(message) {
   if (!engineActive() || message?.type !== "attack" || masteryFor(message) !== "nick" || flag(message, "extra")) return false;
   const actor = message.getAssociatedActor?.();
   if (!actor?.isOwner) return false;
-  const stamp = turnStamp(actor);
+  const stamp = applyStamp(actor);
   if (!stamp) return false;
-  const combat = game.combats?.get?.(stamp.combatId);
-  if (combat?.combatant?.actor?.uuid !== actor.uuid) return false; // the Light extra attack is on the attacker's turn
+  // In combat the Light extra attack is on the attacker's turn. Outside combat there is no turn order to check.
+  if (stamp.combatId && game.combats?.get?.(stamp.combatId)?.combatant?.actor?.uuid !== actor.uuid) return false;
   if (actor.getFlag?.(MOD, "nickTurn") === turnKey(stamp)) return false;
   return !hasLine(message, "nick");
 }
@@ -39,8 +39,7 @@ export async function nickAttack(message) {
     weapon = weapons.find(w => w.id === pick);
     if (!weapon) return null;
   }
-  const stamp = turnStamp(actor);
-  await actor.setFlag(MOD, "nickTurn", turnKey(stamp));
+  await actor.setFlag(MOD, "nickTurn", turnKey(applyStamp(actor)));
   const activity = weapon.system.activities.find(a => a.type === "attack");
   const result = await performExtraAttack({ activityUuid: activity.uuid, tokenUuid: null, extra: "nick", fromId: message.id, attackMode: "offhand" });
   await askGM("nickLine", { messageId: message.id });
@@ -59,7 +58,7 @@ export async function addNickLine(message, sender) {
   const actor = message.getAssociatedActor?.();
   const weapon = cards.map(m => m.getAssociatedItem?.()?.name).find(Boolean) ?? "?";
   await addLine(message, {
-    id: foundry.utils.randomID(), mastery: "nick", status: "applied", applied: turnStamp(actor),
+    id: foundry.utils.randomID(), mastery: "nick", status: "applied", applied: applyStamp(actor),
     text: lineText("nick", { weapon }),
     undo: { type: "messages", ids: cards.map(m => m.id), clearFlag: { actorUuid: actor?.uuid, key: "nickTurn" } }
   });
