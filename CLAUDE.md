@@ -1,0 +1,20 @@
+# WM5E Auto Masteries: guide for agents
+
+Foundry VTT v14 module for dnd5e 6.x: sets 2024 PHB weapon masteries on weapons, counts them per class level, and runs the mastery engine (Sap, Vex, Slow, Topple, Push, Graze, Cleave, Nick) with GM requests. Entry point: scripts/main.mjs (hook wiring only). Read the "CI and tests" lines of docs/LEARNINGS.md before changing tests, and add a line there for every bug you find or rule you learn.
+
+## Tests
+- `npm install` once. `npm test` runs every tests/*.test.mjs with node:test, failures only, one total line. `npm run check` runs what CI runs: syntax, lint, tests, module.json, coverage.
+- One file in full: `node --test --test-reporter=spec tests/<file>.test.mjs`.
+- Helpers, both on the usedtp-logger test kit v2 (`usedtp-logger/test-kit`):
+  - tests/helpers/world.mjs: engine tests (actors, effects, chat cards, combat, dice). `setupWorld({ t })` puts timers on fake time.
+  - tests/helpers/module.mjs: the whole module loaded once per file (`loadModule()`), for hooks, weapon data, caps, logging, settings and the report bar.
+- Never mock `game`, `ui`, `Hooks`, `foundry` or `CONFIG` in a test file. If the kit lacks something, add it to a helper with a comment starting `KIT-GAP:`.
+- No real wait over 50 ms: use `fastTime(t)` or `t.mock.timers`. Do not read scripts/ source from a test (the diag.mjs and console checks are the only source checks).
+- One behaviour per test. Pure rules (rules.mjs, push.mjs) are tested with no mocks.
+- Anything only real Foundry or dnd5e knows (server data, canvas, sheets, dice) is a live self-test step in scripts/selftest.mjs, not a mock.
+- The shared testing guide for all usedtp modules is kept in the project's files at foundry-testing/TESTING-GUIDE.md.
+
+## Rules for changes
+- Branch and PR; merge only after the "check / check" CI job passes. Test-only changes merge without a release. A change to module code gets a release: CHANGELOG `## x.y.z` and module.json version in the same PR. Every release keeps its tag, zip and manifest.
+- No player character names anywhere (code, tests, docs, commits).
+- Logging: `import { log } from "./diag.mjs"`. scripts/diag.mjs must match usedtp-logger templates/diag.mjs except MODULE_ID and TITLE.

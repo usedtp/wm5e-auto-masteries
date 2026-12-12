@@ -1,11 +1,12 @@
 // GM requests and Reject: the active GM acts only on what the sending player owns, and Reject only reverses
 // what belongs to the attack card (WM-1, WM-2). Names are escaped before they go into HTML (WM-5).
-import test from "node:test";
+import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { setupWorld, MOD } from "./helpers/world.mjs";
+import { setupWorld, fastTime, MOD } from "./helpers/world.mjs";
 
 const w = setupWorld();
 const { attacker, goblin, ogre, messages, Message } = w;
+beforeEach(t => fastTime(t)); // the engine's 400 ms claim wait runs on fake time
 const E = await import("../scripts/engine/engine.mjs");
 const { esc } = await import("../scripts/shared.mjs");
 E.registerGMRequests();
