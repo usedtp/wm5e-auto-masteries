@@ -13,6 +13,7 @@ Foundry VTT v14 module for dnd5e 6.x: sets 2024 PHB weapon masteries on weapons,
 - One behaviour per test. Pure rules (rules.mjs, push.mjs) are tested with no mocks.
 - Anything only real Foundry or dnd5e knows (server data, canvas, sheets, dice) is a live self-test step in scripts/selftest.mjs, not a mock.
 - The shared testing guide for all usedtp modules is kept in the project's files at foundry-testing/TESTING-GUIDE.md.
+- Live self-test steps: write new ones with `t.check` (the list form: place, do, expect, never; usedtp-logger README, "Live steps: the list form"), copied from the closest passing step (`node node_modules/usedtp-logger/ci/live-steps.mjs --like "<words>"`). CI step livesteps refuses fixed waits (setTimeout, pause, sleep) in live step files and any rise above live-steps-baseline.json. A new kind of live fault is fixed in the kit, not with a note here.
 
 ## Rules for changes
 - Branch and PR; merge only after the "check / check" CI job passes. Test-only changes merge without a release. A change to module code gets a release: CHANGELOG `## x.y.z` and module.json version in the same PR. Every release keeps its tag, zip and manifest.
